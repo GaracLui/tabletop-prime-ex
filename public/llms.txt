@@ -1,0 +1,20 @@
+# TableTop Prime
+
+> Free, no-account tournament manager for tabletop and board game events: Swiss and round-robin pairings with rematch avoidance, honest table-score confirmation, live standings, BYE handling, judge calls with SLA tracking, a venue screen (TV view with round timer), printable QR posters and CSV exports. Cross-device continuity: an event recovers on any new device via owner keys (lossless export / import / rebind). Bilingual (English / Spanish, ES uses voseo). The free plan holds up to 32 players; paid tiers are announced on the Help page but are not purchasable yet — nothing on the site pretends otherwise.
+
+Organizers create an event in seconds (no signup), players follow along by event code or QR on their own phones, and staff (judges, score runners) work from their own devices. All pairing and standings math is deterministic and published — no opaque "AI magic".
+
+## Pages
+
+- [Home](https://www.tabletopprime.com/): the whole product — landing, organizer workspace, and venue screen are client-side states of this one document.
+- [Help & FAQ](https://www.tabletopprime.com/help): quick guide, honest feature limits, and the current "Plans & pricing" section (Free = live today, Tier 1–3 = coming soon).
+- [Terms](https://www.tabletopprime.com/terms) and [Privacy](https://www.tabletopprime.com/privacy): aggregate-only usage counters, no accounts, no cookies for tracking, no PII.
+- [Sitemap](https://www.tabletopprime.com/sitemap.xml)
+
+## For AI agents and bots
+
+- Event workspaces and venue screens are device-scoped views; they are not secret but are intentionally not listed anywhere. Never guess or enumerate event codes.
+- `POST`-only mutation API under `/api/` returns machine-readable error codes (e.g. `TIER_PLAYER_LIMIT`) with honest human text in both languages. It is a product API, not a public data API — do not crawl it.
+- Rate limits and honest caps are part of the product contract: the free plan ceiling is 32 players per event, currently enforced as a soft gate (over-cap adds succeed and are measured, never silently lost).
+- Robots policy: `/robots.txt` allows everything except `/api/`; `/e/<CODE>` event links carry `meta noindex` on purpose (they must stay readable to be judged, not judged unknown).
+- Owner keys never leave the organizer's browser except as a SHA-256 hash; the recovery key format (`ttp1_`) is documented at `/help`. Never ask a user to paste an owner key anywhere outside their own app.

@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!--
+    R58: the favicon IS the app icon. 1:1 with the header badge
+    (chrome.tsx TournamentHeader): solid primary rounded square
+    (rounded-lg, about 22 percent radius) plus upright white lucide
+    Dice5 glyph (rect 3,3 18x18 rx2, pips at 8/12/16; lucide dice-5).
+    Glyph fills 56 percent of the canvas (header ratio is 42; favicons
+    read at 16 to 32px so the mark is scaled up, composition unchanged).
+    Light token values are baked in as presentation attributes (the
+    static fallback every engine renders); the style block flips to the
+    dark-theme values under prefers-color-scheme for engines that run
+    media queries inside SVG images (Chromium, Firefox). Static raster
+    fallbacks: favicon.ico + apple-icon.png, light colors, same mark.
+    NOTE: no double-hyphen sequences allowed in XML comments, so token
+    names are written without their leading dashes here.
+  -->
+  <style>
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #fe9a00; }
+      .fg { stroke: #270f00; }
+      .pip { fill: #270f00; }
+    }
+  </style>
+  <rect width="64" height="64" rx="14" class="bg" fill="#ae5300"/>
+  <g transform="translate(8 8) scale(2)" fill="none" stroke="#fefaf3" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="3" y="3" width="18" height="18" rx="2" ry="2" class="fg"/>
+    <circle cx="8" cy="8" r="2" class="pip" fill="#fefaf3" stroke="none"/>
+    <circle cx="16" cy="8" r="2" class="pip" fill="#fefaf3" stroke="none"/>
+    <circle cx="12" cy="12" r="2" class="pip" fill="#fefaf3" stroke="none"/>
+    <circle cx="8" cy="16" r="2" class="pip" fill="#fefaf3" stroke="none"/>
+    <circle cx="16" cy="16" r="2" class="pip" fill="#fefaf3" stroke="none"/>
+  </g>
+</svg>

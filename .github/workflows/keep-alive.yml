@@ -1,0 +1,46 @@
+# Keep-alive ping — "protect what's live" (R94, priority #1).
+#
+# Why this exists: Supabase pauses free-tier projects after ~7 days without
+# activity. A paused database mid-season is the worst failure a tournament
+# tool can have. Every hit on /api/health runs a REAL Postgres query (SELECT 1
+# through Prisma), so this schedule keeps the database permanently active —
+# and doubles as an uptime monitor: a failed run in the Actions history is a
+# visible outage record.
+#
+# Schedule: every 3 days at 12:00 UTC (09:00 Buenos Aires) — comfortably
+# inside the 7-day pause window even if GitHub delays a run.
+#
+# ⚠️ GitHub disables scheduled workflows after 60 days with no repo commits.
+#    Normal development cadence prevents this; if a run is ever missed, just
+#    push a commit or run this workflow manually (Actions → Keep-alive →
+#    Run workflow).
+
+name: Keep-alive
+
+on:
+  schedule:
+    - cron: "0 12 */3 * *"
+  workflow_dispatch: {} # manual run button
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ping /api/health (real DB query, keeps Supabase awake)
+        run: |
+          for attempt in 1 2 3; do
+            echo "attempt $attempt…"
+            if curl -fsS --max-time 30 \
+              -H "User-Agent: tabletop-prime-keepalive/1.0" \
+              https://www.tabletopprime.com/api/health; then
+              echo "healthy"
+              exit 0
+            fi
+            sleep 20
+          done
+          echo "::error::production /api/health failed 3 attempts — site or database is down"
+          exit 1

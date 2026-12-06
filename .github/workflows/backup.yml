@@ -1,0 +1,109 @@
+# Weekly encrypted database backup — "protect what's live" (R94, priority #1).
+#
+# What it does: pg_dump of the whole production database → encrypted with
+# AES-256 (openssl, preinstalled) → uploaded as a GitHub Actions artifact.
+# Weekly runs + 90-day artifact retention = a rotating window of ~12
+# restorable backups.
+#
+# WHY ENCRYPTED: the database contains player names (personal data). Workflow
+# artifacts on public repos are downloadable by anyone, so the dump NEVER
+# lands in the artifact unencrypted — the passphrase exists only in GitHub
+# secrets and the organizer's password manager.
+#
+# ── ONE-TIME SETUP (organizer, ~3 minutes) ─────────────────────────────────
+# 1. GitHub repo → Settings → Secrets and variables → Actions → New secret:
+#      Name:   DATABASE_BACKUP_URL
+#      Value:  the SUPABASE DIRECT connection string (Project settings →
+#              Database → Connection string → URI, port 5432 "Direct", NOT
+#              the 6543 pooler — pg_dump cannot use transaction pooling).
+#      Tip: append "?sslmode=require" if not already present.
+# 2. New secret:
+#      Name:   BACKUP_PASSPHRASE
+#      Value:  a long random passphrase (store it in your password manager —
+#              without it the backups are unreadable).
+# 3. Actions → DB backup (encrypted) → Run workflow → verify a green run and
+#    download the artifact once to prove the full round-trip.
+#
+# ── RESTORE (when you need it) ─────────────────────────────────────────────
+#   openssl enc -d -aes-256-cbc -pbkdf2 -in backup-YYYYMMDD.dump.enc \
+#          -out backup.dump -pass pass:YOUR_PASSPHRASE
+#   pg_restore --clean --if-exists --no-owner -d "$TARGET_URL" backup.dump
+#   (TARGET_URL = a fresh empty Supabase project's direct URI)
+#
+# If the secrets are not configured the job skips the dump with a loud
+# warning instead of failing — the keep-alive workflow covers uptime; this
+# file only needs to start working before the first real season matters.
+#
+# ⚠️ Same 60-day-schedule rule as keep-alive.yml: keep committing or run it
+#    manually if a scheduled run goes missing.
+
+name: DB backup (encrypted)
+
+on:
+  schedule:
+    - cron: "0 13 * * 1" # Mondays 13:00 UTC (10:00 Buenos Aires)
+  workflow_dispatch: {} # manual run button
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      DATABASE_BACKUP_URL: ${{ secrets.DATABASE_BACKUP_URL }}
+      BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+    steps:
+      - id: check
+        name: Check secrets
+        run: |
+          if [ -z "$DATABASE_BACKUP_URL" ] || [ -z "$BACKUP_PASSPHRASE" ]; then
+            echo "::warning::DATABASE_BACKUP_URL and/or BACKUP_PASSPHRASE not set — skipping dump. Setup steps live in .github/workflows/backup.yml"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      # Supabase runs Postgres 17; the runner's default client is older.
+      # Version-matched pg_dump is the safe choice for a clean restore.
+      - name: Install postgres-client 17
+        if: steps.check.outputs.skip != 'true'
+        run: |
+          sudo install -d /usr/share/postgresql-common/pgdg
+          curl -fsS --retry 3 -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc \
+            https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] http://apt.postgresql.org/pub/repos/apt noble-pgdg main" \
+            | sudo tee /etc/apt/sources.list.d/pgdg.list > /dev/null
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client-17
+
+      - id: dump
+        name: Dump database (custom format, no owner/privilege noise)
+        if: steps.check.outputs.skip != 'true'
+        run: |
+          STAMP=$(date -u +%Y%m%d)
+          echo "stamp=$STAMP" >> "$GITHUB_OUTPUT"
+          pg_dump "$DATABASE_BACKUP_URL" \
+            --format=custom --no-owner --no-privileges \
+            --file "backup-$STAMP.dump"
+          ls -lh "backup-$STAMP.dump"
+
+      - name: Encrypt dump (AES-256, PBKDF2)
+        if: steps.check.outputs.skip != 'true'
+        run: |
+          STAMP="${{ steps.dump.outputs.stamp }}"
+          openssl enc -aes-256-cbc -pbkdf2 -salt \
+            -in "backup-$STAMP.dump" \
+            -out "backup-$STAMP.dump.enc" \
+            -pass env:BACKUP_PASSPHRASE
+          rm -f "backup-$STAMP.dump"
+          ls -lh "backup-$STAMP.dump.enc"
+
+      - name: Upload artifact (retention 90 days)
+        if: steps.check.outputs.skip != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: db-backup-${{ steps.dump.outputs.stamp }}
+          path: backup-*.dump.enc
+          retention-days: 90

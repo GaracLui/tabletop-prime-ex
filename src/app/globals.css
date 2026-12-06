@@ -1,0 +1,287 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
+:root {
+  --radius: 0.625rem;
+  --background: oklch(0.985 0.005 85);
+  --foreground: oklch(0.185 0.01 60);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.185 0.01 60);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.185 0.01 60);
+  /* Warm amber-700 primary — white text passes WCAG AA (≈4.7:1) */
+  --primary: oklch(0.545 0.145 55);
+  --primary-foreground: oklch(0.985 0.01 80);
+  --secondary: oklch(0.955 0.015 80);
+  --secondary-foreground: oklch(0.3 0.05 55);
+  --muted: oklch(0.955 0.01 80);
+  --muted-foreground: oklch(0.44 0.02 60);
+  --accent: oklch(0.94 0.03 75);
+  --accent-foreground: oklch(0.3 0.05 55);
+  --destructive: oklch(0.577 0.245 27.325);
+  --border: oklch(0.9 0.015 75);
+  --input: oklch(0.88 0.015 75);
+  --ring: oklch(0.62 0.13 60);
+  --chart-1: oklch(0.646 0.222 41.116);
+  --chart-2: oklch(0.6 0.118 184.704);
+  --chart-3: oklch(0.398 0.07 227.392);
+  --chart-4: oklch(0.828 0.189 84.429);
+  --chart-5: oklch(0.769 0.188 70.08);
+  --sidebar: oklch(0.985 0 0);
+  --sidebar-foreground: oklch(0.145 0 0);
+  --sidebar-primary: oklch(0.205 0 0);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.97 0 0);
+  --sidebar-accent-foreground: oklch(0.205 0 0);
+  --sidebar-border: oklch(0.922 0 0);
+  --sidebar-ring: oklch(0.708 0 0);
+}
+
+.dark {
+  --background: oklch(0.16 0.012 60);
+  --foreground: oklch(0.96 0.008 80);
+  --card: oklch(0.21 0.015 60);
+  --card-foreground: oklch(0.96 0.008 80);
+  --popover: oklch(0.21 0.015 60);
+  --popover-foreground: oklch(0.96 0.008 80);
+  /* Warm amber-500 primary on near-black text — passes AA */
+  --primary: oklch(0.769 0.188 70.08);
+  --primary-foreground: oklch(0.2 0.05 55);
+  --secondary: oklch(0.27 0.02 60);
+  --secondary-foreground: oklch(0.96 0.008 80);
+  --muted: oklch(0.26 0.015 60);
+  --muted-foreground: oklch(0.71 0.02 75);
+  --accent: oklch(0.3 0.04 65);
+  --accent-foreground: oklch(0.96 0.008 80);
+  --destructive: oklch(0.704 0.191 22.216);
+  --border: oklch(1 0 0 / 12%);
+  --input: oklch(1 0 0 / 16%);
+  /* R57 WCAG 1.4.11: the focus indicator must hit 3:1 against adjacent
+     colors. At /60% alpha the amber ring composites to ~2.1:1 on the dark
+     background (1.55:1 on cards) — the alpha is dropped so every focus ring
+     (token used at full strength after the ring-ring/50 cleanup) passes. */
+  --ring: oklch(0.769 0.188 70.08);
+  --chart-1: oklch(0.488 0.243 264.376);
+  --chart-2: oklch(0.696 0.17 162.48);
+  --chart-3: oklch(0.769 0.188 70.08);
+  --chart-4: oklch(0.627 0.265 303.9);
+  --chart-5: oklch(0.645 0.246 16.439);
+  --sidebar: oklch(0.205 0 0);
+  --sidebar-foreground: oklch(0.985 0 0);
+  --sidebar-primary: oklch(0.488 0.243 264.376);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.269 0 0);
+  --sidebar-accent-foreground: oklch(0.985 0 0);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: oklch(0.556 0 0);
+}
+
+@layer base {
+  * {
+    /* R57 WCAG 1.4.11: outline-ring at FULL token strength (light 3.7:1,
+       dark 9:1). The old /50 fallback composited to ~1.9:1 — a focus
+       indicator nobody could rely on. */
+    @apply border-border outline-ring;
+  }
+  html {
+    /* The site banner is sticky top-0 h-16: without scroll-padding, any
+       auto-scroll (tab focus, scrollIntoView, hash navigation) parks its
+       target UNDER the banner — the header action buttons (Share, Organizer
+       access, …) became unreachable at their click point. 5rem = 64px banner
+       + breathing room. */
+    scroll-padding-top: 5rem;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  /* R108 form-factor guide — typographic orphans: `balance` keeps short
+     headings on even lines, `pretty` avoids a lone last word in body text.
+     Scoped to the guide's selectors (never `*`: layout overhead). Browsers
+     without support ignore both and wrap normally — no fallback needed. */
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  p,
+  li {
+    text-wrap: pretty;
+  }
+}
+
+/* ---- Contrast-safe status tints (audit U3 fix) ----
+   Tint background + dark text instead of saturated bg + white text.
+   All combos ≥ 4.5:1 at 12px. */
+@layer components {
+  .badge-locked {
+    @apply bg-emerald-100 text-emerald-900 border-emerald-300 dark:bg-emerald-950/70 dark:text-emerald-200 dark:border-emerald-800;
+  }
+  .badge-pending {
+    @apply bg-amber-100 text-amber-900 border-amber-300 dark:bg-amber-950/70 dark:text-amber-200 dark:border-amber-800;
+  }
+  .badge-disputed {
+    @apply bg-rose-100 text-rose-900 border-rose-300 dark:bg-rose-950/70 dark:text-rose-200 dark:border-rose-800;
+  }
+  .badge-missing {
+    @apply bg-zinc-100 text-zinc-700 border-zinc-300 dark:bg-zinc-800/80 dark:text-zinc-300 dark:border-zinc-700;
+  }
+  .badge-draft {
+    @apply bg-zinc-100 text-zinc-700 border-zinc-300 dark:bg-zinc-800/80 dark:text-zinc-300 dark:border-zinc-700;
+  }
+  .badge-active {
+    @apply bg-emerald-100 text-emerald-900 border-emerald-300 dark:bg-emerald-950/70 dark:text-emerald-200 dark:border-emerald-800;
+  }
+  .badge-checkin {
+    @apply bg-amber-100 text-amber-900 border-amber-300 dark:bg-amber-950/70 dark:text-amber-200 dark:border-amber-800;
+  }
+  .badge-finished {
+    @apply bg-zinc-200 text-zinc-800 border-zinc-400 dark:bg-zinc-700/80 dark:text-zinc-200 dark:border-zinc-600;
+  }
+
+  /* Thin custom scrollbar for long lists (max-h-96 overflow-y-auto) */
+  .scroll-slim {
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+  }
+  .scroll-slim::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  .scroll-slim::-webkit-scrollbar-thumb {
+    background: var(--border);
+    border-radius: 9999px;
+  }
+
+  /* Subtle warm dot-grid for the landing hero */
+  .hero-dots {
+    background-image: radial-gradient(color-mix(in oklab, var(--primary) 14%, transparent) 1px, transparent 1px);
+    background-size: 22px 22px;
+    mask-image: linear-gradient(to bottom, black 0%, transparent 85%);
+  }
+}
+
+/* ---- R57 WCAG 2.3.3 / vestibular safety ----
+   Honor prefers-reduced-motion for every CSS animation + transition
+   (tw-animate-css entrances, animate-pulse on the expired round timer,
+   accordion/collapsible transitions, toast slides). Framer Motion gets the
+   same signal via <MotionConfig reducedMotion="user"> in the layout —
+   transforms/layout animations become instant while opacity fades stay. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Print: the ONLY thing on the paper is the .print-root portal (a direct
+   body child rendered by PrintSlipsDialog). Display-based isolation — every
+   other direct child of <body> (the whole app + dialog portal) is display:none.
+   The isolation only kicks in when the portal actually holds slips (:has) —
+   a plain Ctrl+P outside the dialog prints the page as usual. The
+   visibility-based pattern proved unreliable in headless print output. */
+.print-root {
+  display: none;
+}
+
+@media print {
+  @page {
+    margin: 12mm;
+  }
+  html,
+  body {
+    background: #fff !important;
+  }
+  body:has(.print-root > *) > *:not(.print-root) {
+    display: none !important;
+  }
+  body:has(.print-root > *) .print-root {
+    display: block !important;
+  }
+  .print-slip {
+    break-inside: avoid;
+    page-break-inside: avoid;
+    margin-bottom: 6mm;
+    width: 100%;
+    box-sizing: border-box;
+  }
+  /* Two-per-page slips layout (dialog toggle): the portal wrapper becomes a
+     2-column grid on paper and slips drop their own stacking margin. The
+     screen preview ignores this entirely — it always shows two columns. */
+  .print-grid-2 {
+    display: grid !important;
+    grid-template-columns: 1fr 1fr;
+    gap: 6mm;
+    align-items: start;
+  }
+  .print-grid-2 .print-slip {
+    margin-bottom: 0;
+  }
+  /* Standings sheet: full-width on paper; rows break naturally across pages
+     (the printed <thead> repeats automatically in Chromium). */
+  .print-sheet {
+    width: 100%;
+    box-sizing: border-box;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   R84 Lighthouse round — venue boot gate.
+   The server can never see #/share/<CODE> (hashes are client-only), so the
+   SSR document for a venue URL contains the landing view. The layout's inline
+   bootstrap sets data-boot-venue BEFORE the landing markup parses; this rule
+   keeps that landing chrome unpainted until page.tsx mounts the real venue
+   branch and removes the attribute. Result: the first visible frame of a QR
+   scan / TV reload is the venue skeleton in the right language — no
+   landing→skeleton→venue displacement (the venue lab run's CLS culprit 1.000).
+   The bootstrap also clears the attribute after 3 s as a catastrophic-
+   hydration fallback, so the gate can never leave a working browser blank.
+   --------------------------------------------------------------------------- */
+html[data-boot-venue] body > *:not(script) {
+  visibility: hidden;
+}

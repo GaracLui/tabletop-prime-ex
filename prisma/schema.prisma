@@ -1,0 +1,281 @@
+// TableTop Prime — Reference Rebuild (SQLite sandbox edition)
+//
+// Domain model mirrors tabletop-prime-ex: Event → Players → Rounds →
+// Table pairings → TableScore with placements. Simplified for a single-organizer,
+// no-auth sandbox: no User/Supabase layer, statuses as strings (SQLite has no enums).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Event {
+  id                 String   @id @default(cuid())
+  name               String
+  gameName           String
+  description        String?
+  // Optional Spanish variant of the description (R69). The venue screen and
+  // every share message render it when the viewer's language is es and this
+  // is non-empty; otherwise the default `description` is shown. Never edited
+  // by the pairing engine.
+  descriptionEs      String?
+  totalRounds        Int      @default(4)
+  minPlayersPerTable Int      @default(3)
+  maxPlayersPerTable Int      @default(4)
+  // DRAFT | CHECK_IN | ACTIVE | FINISHED
+  status             String   @default("DRAFT")
+  currentRound       Int      @default(0)
+  eventCode          String   @unique
+  // Public share page: standings visible on the venue screen when true.
+  published          Boolean  @default(true)
+  // Optional public origin for the venue QR/link (e.g. "https://cup.example.com").
+  // The organizer's own device often sits on an internal address (LAN IP,
+  // localhost) that phones can't reach — when this is set, the QR and prints
+  // point at the public address instead of window.location.origin.
+  publicBaseUrl      String?
+  // Light organizer auth (opt-in). scrypt hash "salt:hash" — null = no
+  // passcode set, all organizer mutations stay open (previous behavior).
+  // When set, mutating endpoints require the x-organizer-passcode header.
+  passcodeHash       String?
+  // Device ownership (the account layer's listing half): sha256 hex of the
+  // creating browser's high-entropy owner key (x-owner-key header). Null =
+  // legacy/unclaimed — still listed everywhere, claimable from the workspace.
+  // When set, the event appears in "Your events" ONLY for that device and
+  // deletion requires the owner key or the passcode.
+  ownerKeyHash       String?
+  // ScoringRules JSON: { placementPoints: number[], tiebreakers: string[] }
+  // Note: the legacy "points" chain entry was the implicit primary sort and is
+  // never a tiebreaker — defaults and stored chains must not carry it.
+  scoringRulesJson   String   @default("{\"placementPoints\":[5,3,2,1],\"byePoints\":1,\"tiebreakers\":[\"wins\",\"gamePoints\"]}")
+  // Round timer (venue countdown): when both are set, the venue screen shows a
+  // large "time left in this round" countdown computed from
+  // roundStartedAt + roundDurationMin. Organizer-controlled from the workspace
+  // (start with a duration / stop); auto-cleared when a new round is paired
+  // (a fresh round invalidates the old clock) and when the event finishes.
+  roundStartedAt     DateTime?
+  roundDurationMin   Int?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  players  Player[]
+  rounds   Round[]
+  scores   TableScore[]
+  pairings Pairing[]
+  judgeCalls JudgeCall[]
+  staff    StaffMember[]
+
+  @@index([status])
+  @@index([ownerKeyHash])
+}
+
+model Player {
+  id        String   @id @default(cuid())
+  name      String
+  // R71 groups/pools ("llaves"): free-form label ("A", "B", "Zona 1", …).
+  // Players sharing a label seat ONLY against each other and get their own
+  // standings podium (1st, 2nd, 3rd…) computed within the group; standings
+  // tabs switch pools. Null = the open pool — ungrouped players always seat
+  // together, and an event with no labels behaves exactly as before R71.
+  // Renaming/moving mid-event is allowed: past tables keep their results,
+  // future pairings respect the new label.
+  group     String?
+  checkedIn Boolean  @default(true)
+  dropped   Boolean  @default(false)
+  eventId   String
+  event     Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@index([eventId])
+  @@index([eventId, group])
+}
+
+model Round {
+  id      String  @id @default(cuid())
+  number  Int
+  // SWISS | ROUND_ROBIN
+  format  String  @default("SWISS")
+  // How this round's seating was built (SWISS only): "adjacent" = classic
+  // walk (1st sits with 2nd, 3rd with 4th, rematches skipped down the
+  // standings, BYE prefers a player without one) | "sequential" = top-fill
+  // + same-score swap optimizer (pre-R53 shape). Null = legacy round paired
+  // before the method existed (reads as the adjacent default).
+  pairingMethod String?
+  // SINGLE_ELIM only: the cut that seeded this bracket ("Top 8").
+  // Null for Swiss/RR rounds and for later bracket rounds (winners advance).
+  cutSize Int?
+  // Bonus rounds are side rounds (playoff/consolation) numbered after the
+  // regular schedule (totalRounds+1, +2, …). They never advance currentRound.
+  isBonus Boolean @default(false)
+  label   String?
+  // Exhibition rounds are scored but excluded from standings and Swiss seeding
+  // (demo tables, side games). Only meaningful when isBonus is true.
+  countsTowardStandings Boolean @default(true)
+  // Per-round table-size overrides (null = use the event defaults).
+  minPerTableOverride Int?
+  maxPerTableOverride Int?
+  // Per-round BYE consolation points (null = use the event's scoring rules).
+  // Bakes into the synthetic auto-LOCKED BYE score at pairing time. Only
+  // meaningful when the round's effective BYE award mode is "fixed".
+  byePointsOverride   Int?
+  // Per-round BYE award mode override (null = use the event's scoring rules):
+  // "fixed" (constant consolation) | "average" (floor of each BYE player's
+  // average total across their locked countable rounds — re-derived at read
+  // time, so it updates live as more rounds are confirmed).
+  byeAwardModeOverride String?
+  eventId String
+  event   Event   @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  pairings Pairing[]
+
+  @@unique([eventId, number])
+}
+
+model Pairing {
+  id            String @id @default(cuid())
+  roundId       String
+  round         Round  @relation(fields: [roundId], references: [id], onDelete: Cascade)
+  tableNumber   Int
+  // JSON array of player ids seated at this table
+  playerIdsJson String
+  // SINGLE_ELIM only: JSON array of {playerId, seed} for this match —
+  // the persisted "top-cut" story. Null for Swiss/RR rounds.
+  seedsJson String?
+  eventId       String
+  event         Event  @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  score TableScore?
+
+  @@index([eventId])
+  @@index([roundId])
+}
+
+model TableScore {
+  id             String   @id @default(cuid())
+  pairingId      String   @unique
+  pairing        Pairing  @relation(fields: [pairingId], references: [id], onDelete: Cascade)
+  eventId        String
+  event          Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  tableNumber    Int
+  round          Int
+  // MISSING | PENDING_CONFIRM | LOCKED | DISPUTED
+  state          String   @default("MISSING")
+  // JSON array: [{ playerId, placement, gamePoints, bonus, basePoints, total }]
+  placementsJson String?
+  // DISPUTED tables only: the incoming (challenged) result, stored SEPARATELY
+  // so the confirmed placementsJson — the result that still counts toward
+  // standings while the dispute is open — is never destroyed by a mistyped
+  // resubmission. Confirming the dispute applies this payload over
+  // placementsJson; reopening or withdrawing clears it.
+  disputedPlacementsJson String?
+  note           String?
+  // Last-writer attribution ("who entered this score") — stamped on submit
+  // when the device has a verified staff identity; null = organizer without
+  // a staff account (the pre-accounts behavior).
+  enteredBy      String?
+  enteredById    String?
+  updatedAt      DateTime @updatedAt
+
+  @@index([eventId])
+  @@index([eventId, round])
+}
+
+model JudgeCall {
+  id          String    @id @default(cuid())
+  eventId     String
+  event       Event     @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  tableNumber Int
+  round       Int
+  // Optional free-text note from the table (rules question, score dispute…).
+  message     String?
+  // OPEN | RESOLVED
+  status      String    @default("OPEN")
+  // Optional staff name currently handling this call. Typed-in names stay
+  // unverified; when the claimant signed in with a staff account the server
+  // stamps the verified name plus the account id (authoritative claim).
+  assignee    String?
+  assigneeId  String?
+  createdAt   DateTime  @default(now())
+  resolvedAt  DateTime?
+  // Staff notes thread: decisions taken, rules applied, score adjustments.
+  notes       JudgeCallNote[]
+  // Staff account that claimed this call — set only for verified claims.
+  assigneeStaff StaffMember? @relation("JudgeCallAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+
+  @@index([eventId, status])
+}
+
+model JudgeCallNote {
+  id        String    @id @default(cuid())
+  callId    String
+  call      JudgeCall @relation(fields: [callId], references: [id], onDelete: Cascade)
+  // Staff-typed author name. When the author signed in with a staff account
+  // the server stamps the verified name plus the account id.
+  author    String
+  authorId  String?
+  text      String
+  createdAt DateTime  @default(now())
+
+  @@index([callId, createdAt])
+}
+
+// Named staff accounts per event — the "real account layer" (priority ③).
+// JUDGE members work the judge-call queue from their own devices (claim,
+// resolve, notes) without the organizer passcode; ORGANIZER members can ALSO
+// unlock the event with their personal code — revocable individually, unlike
+// the shared master passcode. Codes are 6-digit PINs, scrypt-hashed like the
+// passcode, verified per-request via x-staff-id/x-staff-code headers.
+model StaffMember {
+  id        String   @id @default(cuid())
+  eventId   String
+  event     Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  name      String
+  // JUDGE | ORGANIZER
+  role      String   @default("JUDGE")
+  // Score-runner grant: when true, this member may submit (and reset while
+  // pending) table scores from their own device — staff collecting results
+  // from the floor. Confirming/locking stays with the organizer. ORGANIZER
+  // role members can always enter scores regardless of this flag.
+  canEnterScores Boolean @default(false)
+  // scrypt hash "salt:hash" of the 6-digit code (same scheme as passcodeHash).
+  codeHash  String
+  // Deactivate instead of delete to preserve attribution history.
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  claimedCalls JudgeCall[] @relation("JudgeCallAssignee")
+
+  @@index([eventId])
+}
+
+// R87 usage instrumentation — cookieless, aggregate-only counters (no PII).
+// Privacy contract: no IPs, no user agents, no cookies, no free-text — just
+// integer increments per (metric, UTC day, optional lang). Every write is
+// fail-open (a usage failure never breaks a tournament action) and lives in
+// src/lib/usage.ts as the single writer.
+model UsageDaily {
+  metric String
+  // UTC day key "YYYY-MM-DD" — aggregate windows in the summary endpoint.
+  day    String
+  // Optional dimension: CSV language ("en" | "es"); "" for undimensioned metrics.
+  lang   String @default("")
+  n      Int    @default(0)
+
+  @@id([metric, day, lang])
+}
+
+// One row per distinct organizer device (salted hash of the owner-key hash —
+// double-hashed so a DB leak can neither link these rows to events nor
+// brute-force the underlying key). Powers the funnel metrics: distinct active
+// organizers, new vs returning, and recurring-venue approximation.
+model UsageOrganizer {
+  ownerHash     String   @id
+  firstActiveAt DateTime
+  lastActiveAt  DateTime
+  // UTC day key of the last bump — activeDays counts DISTINCT active days.
+  lastActiveDay String
+  activeDays    Int      @default(0)
+}

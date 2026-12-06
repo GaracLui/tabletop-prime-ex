@@ -1,0 +1,210 @@
+// TableTop Prime — PostgreSQL edition (DEPLOY schema)
+//
+// DEPLOY-TARGET schema: this file is used by Vercel builds and by
+// `bun run db:push:pg` / `bun run db:generate:pg` against Supabase.
+// The sandbox/dev schema remains prisma/schema.prisma (SQLite).
+//
+// !!! MUST mirror prisma/schema.prisma models 1:1 !!!
+// Prisma cannot read the provider from an env var, so the two files coexist.
+// Any model change in schema.prisma MUST be repeated here (grep-review both
+// files together; the migration script assumes identical columns).
+//
+// Connection strings (see DEPLOY.md):
+//   DATABASE_URL = Supabase POOLED url (port 6543, pgbouncer)  → app runtime (serverless-safe)
+//   DIRECT_URL   = Supabase DIRECT url (port 5432)             → db push / migrations (DDL needs direct)
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model Event {
+  id                 String   @id @default(cuid())
+  name               String
+  gameName           String
+  description        String?
+  // Optional Spanish variant of the description (R69). The venue screen and
+  // every share message render it when the viewer's language is es and this
+  // is non-empty; otherwise the default `description` is shown. Never edited
+  // by the pairing engine.
+  descriptionEs      String?
+  totalRounds        Int      @default(4)
+  minPlayersPerTable Int      @default(3)
+  maxPlayersPerTable Int      @default(4)
+  // DRAFT | CHECK_IN | ACTIVE | FINISHED
+  status             String   @default("DRAFT")
+  currentRound       Int      @default(0)
+  eventCode          String   @unique
+  published          Boolean  @default(true)
+  publicBaseUrl      String?
+  passcodeHash       String?
+  // Deliberately NOT migrated from the sandbox: owner keys are per-origin
+  // browser keys. Imported events arrive unclaimed (listed everywhere,
+  // claimable from the workspace on the new domain).
+  ownerKeyHash       String?
+  scoringRulesJson   String   @default("{\"placementPoints\":[5,3,2,1],\"byePoints\":1,\"tiebreakers\":[\"wins\",\"gamePoints\"]}")
+  roundStartedAt     DateTime?
+  roundDurationMin   Int?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  players    Player[]
+  rounds     Round[]
+  scores     TableScore[]
+  pairings   Pairing[]
+  judgeCalls JudgeCall[]
+  staff      StaffMember[]
+
+  @@index([status])
+  @@index([ownerKeyHash])
+}
+
+model Player {
+  id        String   @id @default(cuid())
+  name      String
+  // R71 groups/pools ("llaves") — mirrors schema.prisma 1:1.
+  group     String?
+  checkedIn Boolean  @default(true)
+  dropped   Boolean  @default(false)
+  eventId   String
+  event     Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@index([eventId])
+  @@index([eventId, group])
+}
+
+model Round {
+  id      String  @id @default(cuid())
+  number  Int
+  format  String  @default("SWISS")
+  pairingMethod String?
+  // SINGLE_ELIM only: the cut that seeded this bracket ("Top 8").
+  // Null for Swiss/RR rounds and for later bracket rounds (winners advance).
+  cutSize Int?
+  isBonus Boolean @default(false)
+  label   String?
+  countsTowardStandings Boolean @default(true)
+  minPerTableOverride Int?
+  maxPerTableOverride Int?
+  byePointsOverride   Int?
+  byeAwardModeOverride String?
+  eventId String
+  event   Event   @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  pairings Pairing[]
+
+  @@unique([eventId, number])
+}
+
+model Pairing {
+  id            String @id @default(cuid())
+  roundId       String
+  round         Round  @relation(fields: [roundId], references: [id], onDelete: Cascade)
+  tableNumber   Int
+  playerIdsJson String
+  // SINGLE_ELIM only: JSON array of {playerId, seed} for this match —
+  // the persisted "top-cut" story. Null for Swiss/RR rounds.
+  seedsJson String?
+  eventId       String
+  event         Event  @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  score TableScore?
+
+  @@index([eventId])
+  @@index([roundId])
+}
+
+model TableScore {
+  id             String   @id @default(cuid())
+  pairingId      String   @unique
+  pairing        Pairing  @relation(fields: [pairingId], references: [id], onDelete: Cascade)
+  eventId        String
+  event          Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  tableNumber    Int
+  round          Int
+  state          String   @default("MISSING")
+  placementsJson String?
+  disputedPlacementsJson String?
+  note           String?
+  enteredBy      String?
+  enteredById    String?
+  updatedAt      DateTime @updatedAt
+
+  @@index([eventId])
+  @@index([eventId, round])
+}
+
+model JudgeCall {
+  id          String    @id @default(cuid())
+  eventId     String
+  event       Event     @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  tableNumber Int
+  round       Int
+  message     String?
+  status      String    @default("OPEN")
+  assignee    String?
+  assigneeId  String?
+  createdAt   DateTime  @default(now())
+  resolvedAt  DateTime?
+  notes       JudgeCallNote[]
+  assigneeStaff StaffMember? @relation("JudgeCallAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+
+  @@index([eventId, status])
+}
+
+model JudgeCallNote {
+  id        String    @id @default(cuid())
+  callId    String
+  call      JudgeCall @relation(fields: [callId], references: [id], onDelete: Cascade)
+  author    String
+  authorId  String?
+  text      String
+  createdAt DateTime  @default(now())
+
+  @@index([callId, createdAt])
+}
+
+model StaffMember {
+  id        String   @id @default(cuid())
+  eventId   String
+  event     Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  name      String
+  role      String   @default("JUDGE")
+  canEnterScores Boolean @default(false)
+  codeHash  String
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  claimedCalls JudgeCall[] @relation("JudgeCallAssignee")
+
+  @@index([eventId])
+}
+
+// R87 usage instrumentation — cookieless, aggregate-only counters (no PII).
+// No IPs, no user agents, no cookies, no free-text — integer increments per
+// (metric, UTC day, optional lang). All writes fail-open via src/lib/usage.ts.
+model UsageDaily {
+  metric String
+  day    String
+  lang   String @default("")
+  n      Int    @default(0)
+
+  @@id([metric, day, lang])
+}
+
+// One row per distinct organizer device (salted hash of the owner-key hash —
+// double-hashed so a DB leak can neither link these rows to events nor
+// brute-force the underlying key).
+model UsageOrganizer {
+  ownerHash     String   @id
+  firstActiveAt DateTime
+  lastActiveAt  DateTime
+  lastActiveDay String
+  activeDays    Int      @default(0)
+}
