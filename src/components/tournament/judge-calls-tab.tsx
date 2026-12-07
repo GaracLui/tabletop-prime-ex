@@ -323,7 +323,7 @@ export function JudgeCallsTab({
                 <Button
                   variant="ghost"
                   size="sm"
-                  className="ml-auto min-h-9 gap-1.5 px-2 text-xs text-muted-foreground"
+                  className="ms-auto min-h-9 gap-1.5 px-2 text-xs text-muted-foreground"
                   onClick={() => staffIdentity.signOut.mutate()}
                   disabled={staffIdentity.signOut.isPending}
                 >
@@ -356,7 +356,7 @@ export function JudgeCallsTab({
                   <Button
                     variant="outline"
                     size="sm"
-                    className="ml-auto min-h-9 gap-1.5 px-2 text-xs"
+                    className="ms-auto min-h-9 gap-1.5 px-2 text-xs"
                     onClick={() => setSignInOpen(true)}
                   >
                     <UserCog className="size-3.5" aria-hidden />
@@ -377,7 +377,7 @@ export function JudgeCallsTab({
               aria-label={t("judges.loadAria")}
               className="flex flex-wrap items-center gap-1.5"
             >
-              <span className="mr-1 inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+              <span className="me-1 inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
                 <Users className="size-3.5" aria-hidden />
                 {t("judges.loadLabel")}
               </span>
@@ -488,7 +488,7 @@ export function JudgeCallsTab({
           <button
             type="button"
             onClick={() => setHistoryOpen((v) => !v)}
-            className="flex w-full items-center justify-between gap-2 text-left"
+            className="flex w-full items-center justify-between gap-2 text-start"
             aria-expanded={historyOpen}
           >
             <CardTitle className="flex items-center gap-2 text-base">
@@ -508,7 +508,7 @@ export function JudgeCallsTab({
             ) : (
               <>
                 {/* R107: resolved queue scrolls on its own — focusable named region. */}
-                <ScrollRegion className="max-h-72 overflow-y-auto scroll-slim pr-1" label={t("judges.resolvedAria")}>
+                <ScrollRegion className="max-h-72 overflow-y-auto scroll-slim pe-1" label={t("judges.resolvedAria")}>
                   <ul className="space-y-2">
                     {data.resolved.map((call) => (
                       <ResolvedCallRow
@@ -643,7 +643,7 @@ function OpenCallCard({
         <div className="min-w-0 flex-1">
           <p className="font-semibold">
             {t("judges.tableN", { n: call.tableNumber })}
-            <span className="ml-2 text-xs font-normal text-muted-foreground">{t("judges.roundN", { n: call.round })}</span>
+            <span className="ms-2 text-xs font-normal text-muted-foreground">{t("judges.roundN", { n: call.round })}</span>
           </p>
           {call.message ? (
             <p className="mt-0.5 flex items-start gap-1 text-sm text-muted-foreground">
@@ -864,7 +864,7 @@ function NotesThread({ callId, author, readOnly = false }: { callId: string; aut
         </p>
       ) : (
         // R107: the notes list was an unnamed scroll area — now a focusable named region.
-        <ScrollRegion className="max-h-48 overflow-y-auto scroll-slim pr-1" label={t("judges.notesListAria")}>
+        <ScrollRegion className="max-h-48 overflow-y-auto scroll-slim pe-1" label={t("judges.notesListAria")}>
           <ul className="space-y-2">
             {data.notes.map((note) => (
               <NoteRow key={note.id} note={note} onDelete={() => noteActions.remove.mutate(note.id)} pending={noteActions.remove.isPending} />

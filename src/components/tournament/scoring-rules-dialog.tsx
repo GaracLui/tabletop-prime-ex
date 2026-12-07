@@ -240,7 +240,7 @@ function RulesForm({ event, onClose }: { event: ApiEventDetail; onClose: () => v
                   value={p}
                   disabled={frozen}
                   aria-label={t("rules.pointsForAria", { ordinal: ordinal(i + 1) })}
-                  className="min-h-11 w-24 text-right tabular-nums"
+                  className="min-h-11 w-24 text-end tabular-nums"
                   onChange={(e) => {
                     const v = Math.max(0, Math.min(100, Math.round(Number(e.target.value) || 0)));
                     setPoints((prev) => prev.map((x, j) => (j === i ? v : x)));
@@ -296,7 +296,7 @@ function RulesForm({ event, onClose }: { event: ApiEventDetail; onClose: () => v
                 <div
                   key={comp.key}
                   className={cn(
-                    "flex items-center gap-3 rounded-xl border p-3 transition-all",
+                    "flex items-center gap-3 rounded-xl border p-3 transition-[border-color,background-color]",
                     on ? "border-primary/40 bg-accent/40" : "bg-card"
                   )}
                 >
@@ -355,7 +355,7 @@ function RulesForm({ event, onClose }: { event: ApiEventDetail; onClose: () => v
                   aria-checked={selected}
                   onClick={() => setByeMode(opt.value)}
                   className={cn(
-                    "min-h-11 rounded-xl border p-3 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:opacity-60",
+                    "min-h-11 rounded-xl border p-3 text-start transition-[border-color,background-color,box-shadow,opacity] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:opacity-60",
                     selected
                       ? "border-primary/60 bg-accent/60 shadow-sm ring-1 ring-primary"
                       : "bg-card hover:border-primary/40 hover:bg-accent/30"
@@ -373,7 +373,7 @@ function RulesForm({ event, onClose }: { event: ApiEventDetail; onClose: () => v
                     </span>
                     <span className="text-sm font-semibold">{opt.label}</span>
                   </span>
-                  <span className="mt-1 block pl-6 text-xs text-muted-foreground">{opt.hint}</span>
+                  <span className="mt-1 block ps-6 text-xs text-muted-foreground">{opt.hint}</span>
                 </button>
               );
             })}
@@ -389,7 +389,7 @@ function RulesForm({ event, onClose }: { event: ApiEventDetail; onClose: () => v
               value={byePoints}
               disabled={frozen || byeMode === "average"}
               aria-label={t("rules.byePointsAria")}
-              className="min-h-11 w-24 text-right tabular-nums"
+              className="min-h-11 w-24 text-end tabular-nums"
               onChange={(e) => setByePoints(Math.max(0, Math.min(50, Math.round(Number(e.target.value) || 0))))}
             />
             {byeMode === "average" && (
@@ -420,7 +420,7 @@ function RulesForm({ event, onClose }: { event: ApiEventDetail; onClose: () => v
                   aria-checked={selected}
                   onClick={() => setPolicy(opt.value)}
                   className={cn(
-                    "min-h-11 rounded-xl border p-3 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:opacity-60",
+                    "min-h-11 rounded-xl border p-3 text-start transition-[border-color,background-color,box-shadow,opacity] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:opacity-60",
                     selected
                       ? "border-primary/60 bg-accent/60 shadow-sm ring-1 ring-primary"
                       : "bg-card hover:border-primary/40 hover:bg-accent/30"
@@ -438,7 +438,7 @@ function RulesForm({ event, onClose }: { event: ApiEventDetail; onClose: () => v
                     </span>
                     <span className="text-sm font-semibold">{opt.label}</span>
                   </span>
-                  <span className="mt-1 block pl-6 text-xs text-muted-foreground">{opt.hint}</span>
+                  <span className="mt-1 block ps-6 text-xs text-muted-foreground">{opt.hint}</span>
                 </button>
               );
             })}
@@ -543,7 +543,7 @@ function RulesForm({ event, onClose }: { event: ApiEventDetail; onClose: () => v
                   max={240}
                   value={slaWarn}
                   aria-label={t("rules.slaWarnAria")}
-                  className="min-h-11 text-right tabular-nums"
+                  className="min-h-11 text-end tabular-nums"
                   onChange={(e) => setSlaWarn(Math.max(1, Math.min(240, Math.round(Number(e.target.value) || 0))))}
                 />
                 <span className="text-xs text-muted-foreground">min</span>
@@ -560,7 +560,7 @@ function RulesForm({ event, onClose }: { event: ApiEventDetail; onClose: () => v
                   max={240}
                   value={slaUrgent}
                   aria-label={t("rules.slaUrgentAria")}
-                  className="min-h-11 text-right tabular-nums"
+                  className="min-h-11 text-end tabular-nums"
                   onChange={(e) => setSlaUrgent(Math.max(1, Math.min(240, Math.round(Number(e.target.value) || 0))))}
                 />
                 <span className="text-xs text-muted-foreground">min</span>

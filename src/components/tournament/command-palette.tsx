@@ -145,7 +145,7 @@ export function CommandPalette({
         onClick={() => setOpen(true)}
         aria-label={t("palette.triggerAria")}
         aria-keyshortcuts="Meta+K Control+K"
-        className="ml-auto inline-flex min-h-11 items-center gap-2 rounded-lg border bg-muted/50 px-2.5 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+        className="ms-auto inline-flex min-h-11 items-center gap-2 rounded-lg border bg-muted/50 px-2.5 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
       >
         <CommandIcon className="size-4 shrink-0" aria-hidden />
         <span className="hidden sm:inline">{t("palette.triggerLabel")}</span>
@@ -175,7 +175,7 @@ export function CommandPalette({
                 <Icon className="size-4" aria-hidden />
                 <span>{t(TAB_I18N[tab] as never)}</span>
                 {badge !== undefined && badge > 0 && (
-                  <span className="ml-auto inline-flex min-w-5 items-center justify-center rounded-full bg-amber-500/90 px-1.5 text-[11px] font-semibold text-amber-950">
+                  <span className="ms-auto inline-flex min-w-5 items-center justify-center rounded-full bg-amber-500/90 px-1.5 text-[11px] font-semibold text-amber-950">
                     {badge}
                   </span>
                 )}
@@ -195,7 +195,7 @@ export function CommandPalette({
                 >
                   <User className="size-4" aria-hidden />
                   <span>{player.name}</span>
-                  <span className="ml-auto text-xs text-muted-foreground">
+                  <span className="ms-auto text-xs text-muted-foreground">
                     {player.dropped
                       ? t("players.droppedHint")
                       : player.checkedIn
@@ -242,7 +242,7 @@ export function CommandPalette({
                     <Play className="size-4" aria-hidden />
                     {t("workspace.startEvent")}
                     {event.checkedInCount < 2 && (
-                      <span className="ml-auto text-xs text-muted-foreground">{t("palette.needTwoCheckins")}</span>
+                      <span className="ms-auto text-xs text-muted-foreground">{t("palette.needTwoCheckins")}</span>
                     )}
                   </CommandItem>
                 )}
@@ -265,7 +265,7 @@ export function CommandPalette({
                     <Shuffle className="size-4" aria-hidden />
                     {t("palette.quickPair")}
                     {unresolvedCount > 0 && (
-                      <span className="ml-auto text-xs text-muted-foreground">
+                      <span className="ms-auto text-xs text-muted-foreground">
                         {t("workspace.awaitingMany", { count: unresolvedCount })}
                       </span>
                     )}
@@ -301,7 +301,7 @@ export function CommandPalette({
             <CommandItem value={t("palette.copyShare")} onSelect={() => run(copyShareLink)}>
               <ExternalLink className="size-4 rotate-45" aria-hidden />
               {t("palette.copyShare")}
-              <span className="ml-auto font-mono text-xs tracking-widest text-muted-foreground">{event.eventCode}</span>
+              <span className="ms-auto font-mono text-xs tracking-widest text-muted-foreground">{event.eventCode}</span>
             </CommandItem>
             <CommandItem value={t("palette.openVenue")} onSelect={() => run(openVenue)}>
               <MonitorPlay className="size-4" aria-hidden />

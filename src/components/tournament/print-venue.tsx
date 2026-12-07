@@ -261,7 +261,7 @@ function VenueStandingsSheet({
       <table className="mt-3 w-full border-collapse text-sm">
         <thead>
           <tr className="border-b-2 border-zinc-800 print:border-zinc-400 bg-zinc-100 text-[10px] font-bold uppercase tracking-wider text-zinc-600">
-            <th className="w-10 px-2 py-1.5 text-left">#</th>
+            <th className="w-10 px-2 py-1.5 text-start">#</th>
             {movement && (
               <th
                 className="w-10 px-1 py-1.5 text-center"
@@ -271,11 +271,11 @@ function VenueStandingsSheet({
                 Δ
               </th>
             )}
-            <th className="px-2 py-1.5 text-left">{t("standings.colPlayer")}</th>
+            <th className="px-2 py-1.5 text-start">{t("standings.colPlayer")}</th>
             <th className="w-12 px-1 py-1.5 text-center">{t("standings.colRds")}</th>
             <th className="w-12 px-1 py-1.5 text-center">{t("standings.colWins")}</th>
             <th className="w-12 px-1 py-1.5 text-center">{t("standings.colGamePts")}</th>
-            <th className="w-14 px-2 py-1.5 text-right">{t("standings.colPoints")}</th>
+            <th className="w-14 px-2 py-1.5 text-end">{t("standings.colPoints")}</th>
           </tr>
         </thead>
         <tbody>
@@ -302,7 +302,7 @@ function VenueStandingsSheet({
               <td className="px-1 py-1.5 text-center tabular-nums text-zinc-600">{row.roundsPlayed}</td>
               <td className="px-1 py-1.5 text-center tabular-nums text-zinc-600">{row.wins}</td>
               <td className="px-1 py-1.5 text-center tabular-nums text-zinc-600">{row.gamePoints}</td>
-              <td className="px-2 py-1.5 text-right font-semibold tabular-nums">{row.points}</td>
+              <td className="px-2 py-1.5 text-end font-semibold tabular-nums">{row.points}</td>
             </tr>
           ))}
         </tbody>

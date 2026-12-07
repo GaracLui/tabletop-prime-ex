@@ -41,7 +41,7 @@ function LegalDialog({
       {/* max-h + the built-in dialog scroll body do the scrolling (close stays
           pinned); NO inner ScrollArea — it would grow unbounded and clip. */}
       <DialogContent className="max-h-[85dvh] max-w-xl sm:max-w-2xl">
-        <DialogHeader className="items-start text-left">
+        <DialogHeader className="items-start text-start">
           <div className="flex items-center gap-3">
             <span
               className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary"
@@ -58,7 +58,7 @@ function LegalDialog({
               </p>
             </div>
           </div>
-          <DialogDescription className="pt-2 text-left text-sm leading-relaxed text-muted-foreground">
+          <DialogDescription className="pt-2 text-start text-sm leading-relaxed text-muted-foreground">
             {doc.intro}
           </DialogDescription>
         </DialogHeader>
@@ -80,7 +80,7 @@ function LegalDialog({
                   {section.heading}
                 </h3>
               </div>
-              <div className="mt-1.5 space-y-1.5 pl-[34px]">
+              <div className="mt-1.5 space-y-1.5 ps-[34px]">
                 {section.body.map((paragraph) => (
                   <p
                     key={paragraph.slice(0, 32)}

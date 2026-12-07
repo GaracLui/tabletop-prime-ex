@@ -288,7 +288,7 @@ export function PlayersTab({
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder={t("players.searchPh")}
                 aria-label={t("players.searchAria")}
-                className="h-11 w-44 pl-8 sm:w-56"
+                className="h-11 w-44 ps-8 sm:w-56"
               />
             </div>
           </div>
@@ -304,7 +304,7 @@ export function PlayersTab({
             </div>
           ) : (
             // R107: roster scrolls on its own — focusable named region.
-            <ScrollRegion className="max-h-96 overflow-y-auto scroll-slim pr-1" label={t("players.rosterAria")}>
+            <ScrollRegion className="max-h-96 overflow-y-auto scroll-slim pe-1" label={t("players.rosterAria")}>
               <ul className="space-y-1.5">
               {filtered.active.map((player) => (
                 <li
@@ -319,7 +319,7 @@ export function PlayersTab({
                     <p className="truncate text-sm font-medium">
                       {player.name}
                       {player.group && (
-                        <span className="ml-1.5 inline-flex shrink-0 items-center gap-1 rounded-full bg-primary/10 px-1.5 py-0.5 align-middle text-[10px] font-semibold uppercase tracking-wide text-primary">
+                        <span className="ms-1.5 inline-flex shrink-0 items-center gap-1 rounded-full bg-primary/10 px-1.5 py-0.5 align-middle text-[10px] font-semibold uppercase tracking-wide text-primary">
                           <Tag className="size-2.5" aria-hidden />
                           {player.group}
                         </span>
@@ -624,7 +624,7 @@ export function PlayersTab({
                     (blockMode && bulkOverCap)
                   }
                 >
-                  {actions.addPlayers.isPending && <Loader2 className="mr-1 size-4 animate-spin" aria-hidden />}
+                  {actions.addPlayers.isPending && <Loader2 className="me-1 size-4 animate-spin" aria-hidden />}
                   {t("players.bulkAdd", { count: bulkNames.length })}
                 </Button>
               </DialogFooter>
@@ -747,7 +747,7 @@ export function PlayersTab({
                         aria-checked={selected}
                         onClick={() => setSplitMode(opt.value)}
                         className={cn(
-                          "min-h-11 rounded-xl border p-2.5 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+                          "min-h-11 rounded-xl border p-2.5 text-start transition-[border-color,background-color,box-shadow] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
                           selected
                             ? "border-primary/60 bg-accent/60 shadow-sm ring-1 ring-primary"
                             : "bg-card hover:border-primary/40 hover:bg-accent/30"
@@ -784,7 +784,7 @@ export function PlayersTab({
                         aria-checked={selected}
                         onClick={() => setSplitScope(opt.value)}
                         className={cn(
-                          "min-h-11 rounded-xl border p-2.5 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+                          "min-h-11 rounded-xl border p-2.5 text-start transition-[border-color,background-color,box-shadow] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
                           selected
                             ? "border-primary/60 bg-accent/60 shadow-sm ring-1 ring-primary"
                             : "bg-card hover:border-primary/40 hover:bg-accent/30"
@@ -962,7 +962,7 @@ export function PlayersTab({
                 );
               }}
             >
-              {actions.updatePlayer.isPending && <Loader2 className="mr-1 size-4 animate-spin" aria-hidden />}
+              {actions.updatePlayer.isPending && <Loader2 className="me-1 size-4 animate-spin" aria-hidden />}
               {t("players.saveName")}
             </Button>
           </DialogFooter>
@@ -1025,7 +1025,7 @@ export function PlayersTab({
               disabled={!groupTarget || groupValue.trim() === (groupTarget?.group ?? "") || actions.updatePlayer.isPending}
               onClick={saveGroup}
             >
-              {actions.updatePlayer.isPending && <Loader2 className="mr-1 size-4 animate-spin" aria-hidden />}
+              {actions.updatePlayer.isPending && <Loader2 className="me-1 size-4 animate-spin" aria-hidden />}
               {t("groups.save")}
             </Button>
           </DialogFooter>

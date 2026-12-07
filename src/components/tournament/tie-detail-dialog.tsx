@@ -101,7 +101,7 @@ export function TieDetailDialog({
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead className="pl-3">{t("standings.colPlayer")}</TableHead>
+                <TableHead className="ps-3">{t("standings.colPlayer")}</TableHead>
                 {chain.map((tb) => (
                   <TableHead key={tb} className="whitespace-nowrap text-center text-xs">
                     {COL_LABEL[tb]}
@@ -112,7 +112,7 @@ export function TieDetailDialog({
             <TableBody>
               {group.map((row) => (
                 <TableRow key={row.playerId}>
-                  <TableCell className="pl-3 font-medium">{row.name}</TableCell>
+                  <TableCell className="ps-3 font-medium">{row.name}</TableCell>
                   {chain.map((tb) => (
                     <TableCell
                       key={tb}

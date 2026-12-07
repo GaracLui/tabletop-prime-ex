@@ -103,6 +103,11 @@ ${opts.meta}${opts.appUrl ? `<meta http-equiv="refresh" content="0; url=${esc(op
     animation: ttpspin 0.8s linear infinite;
   }
   @keyframes ttpspin { to { transform: rotate(360deg); } }
+  /* R111 motion guide: the pre-hydration boot screen honors the same
+     preference as the app — a reduce user gets a static spinner glyph. */
+  @media (prefers-reduced-motion: reduce) {
+    .spin { animation: none; }
+  }
   .btn {
     display: block; margin-top: 16px; padding: 13px 18px;
     border-radius: 12px; background: #1c1917; color: #fefaf3;

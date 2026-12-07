@@ -96,7 +96,7 @@ export function FeedbackDialog({ trigger }: { trigger: ReactNode }) {
               maxLength={MAX_MESSAGE}
               required
             />
-            <p className="text-right text-xs text-muted-foreground" aria-live="polite">
+            <p className="text-end text-xs text-muted-foreground" aria-live="polite">
               {message.length}/{MAX_MESSAGE}
             </p>
           </div>
@@ -115,12 +115,12 @@ export function FeedbackDialog({ trigger }: { trigger: ReactNode }) {
             <Button type="submit" disabled={sending || message.trim().length < 2} className="min-h-11">
               {sending ? (
                 <>
-                  <Loader2 className="mr-2 size-4 animate-spin" aria-hidden />
+                  <Loader2 className="me-2 size-4 animate-spin" aria-hidden />
                   {t("feedback.sending")}
                 </>
               ) : (
                 <>
-                  <Send className="mr-2 size-4" aria-hidden />
+                  <Send className="me-2 size-4" aria-hidden />
                   {t("feedback.send")}
                 </>
               )}

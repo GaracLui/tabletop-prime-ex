@@ -398,7 +398,7 @@ export function EventWorkspace({
               <span>
                 {t("workspace.roundsPaired", { current: event.currentRound, total: event.totalRounds })}
                 {bonusCount > 0 && (
-                  <span className="ml-1.5 inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-100 px-1.5 py-0.5 font-semibold text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200">
+                  <span className="ms-1.5 inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-100 px-1.5 py-0.5 font-semibold text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200">
                     <Sparkles className="size-3" aria-hidden />
                     {bonusCount === 1 ? t("workspace.bonusChipOne") : t("workspace.bonusChipMany", { count: bonusCount })}
                   </span>
@@ -492,7 +492,7 @@ export function EventWorkspace({
             <span className="hidden sm:inline">{t("workspace.tabScoring")}</span>
             <span className="sm:hidden">{t("workspace.tabScoringShort")}</span>
             {unresolvedCount > 0 && (
-              <span className="ml-1 inline-flex min-w-5 items-center justify-center rounded-full bg-amber-500/90 px-1.5 text-[11px] font-semibold text-amber-950">
+              <span className="ms-1 inline-flex min-w-5 items-center justify-center rounded-full bg-amber-500/90 px-1.5 text-[11px] font-semibold text-amber-950">
                 {unresolvedCount}
               </span>
             )}
@@ -512,7 +512,7 @@ export function EventWorkspace({
             <span className="hidden sm:inline">{t("workspace.tabJudges")}</span>
             <span className="sm:hidden">{t("workspace.tabJudgesShort")}</span>
             {openJudgeCalls > 0 && (
-              <span className="ml-1 inline-flex min-w-5 items-center justify-center rounded-full bg-amber-500/90 px-1.5 text-[11px] font-semibold text-amber-950">
+              <span className="ms-1 inline-flex min-w-5 items-center justify-center rounded-full bg-amber-500/90 px-1.5 text-[11px] font-semibold text-amber-950">
                 {openJudgeCalls}
               </span>
             )}

@@ -60,7 +60,7 @@ export function PlayerHistoryDialog({
       <DialogContent className="max-h-[90vh] overflow-hidden sm:max-w-lg" scrollBody={false}>
         <div className="-m-6 flex max-h-[calc(90vh-3rem)] flex-col">
           <div className="border-b p-6 pb-4">
-            <DialogHeader className="space-y-0 text-left">
+            <DialogHeader className="space-y-0 text-start">
               <DialogTitle className="flex items-center gap-3">
                 <PlayerAvatar name={player.name} />
                 <span className="min-w-0 truncate">{player.name}</span>
@@ -171,7 +171,7 @@ export function JourneyTimeline({ history, name }: { history: PlayerHistoryRound
                   {t("history.tableN", { n: r.tableNumber })}
                 </span>
               )}
-              <span className="ml-auto">
+              <span className="ms-auto">
                 {r.scoreState === "LOCKED" ? (
                   <span className="sr-only">{t("badges.LOCKED")}</span>
                 ) : (
@@ -226,7 +226,7 @@ export function JourneyTimeline({ history, name }: { history: PlayerHistoryRound
                 {r.tablemates.map((m, i) => (
                   <span
                     key={`${r.roundNumber}-${i}`}
-                    className="flex items-center gap-1 rounded-full bg-muted/70 py-0.5 pl-0.5 pr-2 text-xs font-medium"
+                    className="flex items-center gap-1 rounded-full bg-muted/70 py-0.5 ps-0.5 pe-2 text-xs font-medium"
                   >
                     <PlayerAvatar name={m.name} />
                     {m.name}

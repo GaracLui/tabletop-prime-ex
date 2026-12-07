@@ -44,6 +44,10 @@
 }
 
 :root {
+  /* R111 browser-ui-theming guide: declare the scheme so UA-painted chrome
+     (scrollbars, form controls, default Canvas) follows the app's light
+     tokens. next-themes flips it via the .dark class below. */
+  color-scheme: light;
   --radius: 0.625rem;
   --background: oklch(0.985 0.005 85);
   --foreground: oklch(0.185 0.01 60);
@@ -80,6 +84,7 @@
 }
 
 .dark {
+  color-scheme: dark;
   --background: oklch(0.16 0.012 60);
   --foreground: oklch(0.96 0.008 80);
   --card: oklch(0.21 0.015 60);
@@ -136,6 +141,18 @@
   body {
     @apply bg-background text-foreground;
   }
+  /* R111 browser-ui-theming guide: brand the UA-painted bits instead of
+     re-creating them — text selection and control accents (checkbox, radio,
+     range, progress) take the amber primary. Both read the tokens, so
+     dark mode needs no extra rule and the pair keeps its documented AA
+     contrast (≈4.7:1 light, AA dark). */
+  ::selection {
+    background: var(--primary);
+    color: var(--primary-foreground);
+  }
+  :root {
+    accent-color: var(--primary);
+  }
   /* R108 form-factor guide — typographic orphans: `balance` keeps short
      headings on even lines, `pretty` avoids a lone last word in body text.
      Scoped to the guide's selectors (never `*`: layout overhead). Browsers
@@ -153,28 +170,23 @@
 
 /* ---- Contrast-safe status tints (audit U3 fix) ----
    Tint background + dark text instead of saturated bg + white text.
-   All combos ≥ 4.5:1 at 12px. */
+   All combos ≥ 4.5:1 at 12px.
+   R111 reduce-style-repetition: the 8 historical class names share 5
+   bodies (locked≡active, pending≡checkin, missing≡draft — verified
+   character-identical in the R110 audit). :is() keeps every name working
+   (QA pins, print sheets) while the duplicated declarations are gone. */
 @layer components {
-  .badge-locked {
+  :is(.badge-locked, .badge-active) {
     @apply bg-emerald-100 text-emerald-900 border-emerald-300 dark:bg-emerald-950/70 dark:text-emerald-200 dark:border-emerald-800;
   }
-  .badge-pending {
+  :is(.badge-pending, .badge-checkin) {
     @apply bg-amber-100 text-amber-900 border-amber-300 dark:bg-amber-950/70 dark:text-amber-200 dark:border-amber-800;
+  }
+  :is(.badge-missing, .badge-draft) {
+    @apply bg-zinc-100 text-zinc-700 border-zinc-300 dark:bg-zinc-800/80 dark:text-zinc-300 dark:border-zinc-700;
   }
   .badge-disputed {
     @apply bg-rose-100 text-rose-900 border-rose-300 dark:bg-rose-950/70 dark:text-rose-200 dark:border-rose-800;
-  }
-  .badge-missing {
-    @apply bg-zinc-100 text-zinc-700 border-zinc-300 dark:bg-zinc-800/80 dark:text-zinc-300 dark:border-zinc-700;
-  }
-  .badge-draft {
-    @apply bg-zinc-100 text-zinc-700 border-zinc-300 dark:bg-zinc-800/80 dark:text-zinc-300 dark:border-zinc-700;
-  }
-  .badge-active {
-    @apply bg-emerald-100 text-emerald-900 border-emerald-300 dark:bg-emerald-950/70 dark:text-emerald-200 dark:border-emerald-800;
-  }
-  .badge-checkin {
-    @apply bg-amber-100 text-amber-900 border-amber-300 dark:bg-amber-950/70 dark:text-amber-200 dark:border-amber-800;
   }
   .badge-finished {
     @apply bg-zinc-200 text-zinc-800 border-zinc-400 dark:bg-zinc-700/80 dark:text-zinc-200 dark:border-zinc-600;
@@ -202,20 +214,48 @@
   }
 }
 
-/* ---- R57 WCAG 2.3.3 / vestibular safety ----
-   Honor prefers-reduced-motion for every CSS animation + transition
-   (tw-animate-css entrances, animate-pulse on the expired round timer,
-   accordion/collapsible transitions, toast slides). Framer Motion gets the
-   same signal via <MotionConfig reducedMotion="user"> in the layout —
-   transforms/layout animations become instant while opacity fades stay. */
+/* ---- WCAG 2.3.3 / vestibular safety — reworked in R111 per the motion guide ----
+   The R57 global kill switch (every animation and transition zeroed on *) also
+   zeroed ~87 non-motion transitions — hover/focus color feedback died for
+   reduced-motion users — and the guide explicitly forbids a global
+   animation-duration: 0.01 ms (it can make certain animations MORE jarring).
+   Strategy is now per-pattern, declared under `reduce` as parameter changes:
+   • tw-animate-css entrances/exits: keep the opacity fade (non-motion),
+     neutralize only the spatial parts (translate/scale/rotate) by restoring
+     the library's registered custom-property defaults. Elements still end
+     in their final state — nothing is left hidden.
+   • Persistent/idle animations (pulse, ping, spin, caret blink): disabled.
+     A static glyph still communicates the state.
+   • Height reveals (accordion/collapsible): disabled; content appears at
+     its natural height immediately.
+   • Non-motion transitions (color/background/border/shadow feedback on the
+     ~94 utility sites): enabled again — the whole point of the rework.
+   • Scroll motion: no CSS scroll-behavior exists; the three JS scrollIntoView
+     sites read the preference themselves (behavior "auto" under reduce).
+   • Framer Motion gets the same signal via <MotionConfig reducedMotion="user">
+     in the layout — transforms/layout animations become instant while
+     opacity fades stay. */
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
+  .animate-in,
+  .animate-out {
+    --tw-enter-translate-x: 0;
+    --tw-enter-translate-y: 0;
+    --tw-enter-scale: 1;
+    --tw-enter-rotate: 0deg;
+    --tw-exit-translate-x: 0;
+    --tw-exit-translate-y: 0;
+    --tw-exit-scale: 1;
+    --tw-exit-rotate: 0deg;
+  }
+  .animate-pulse,
+  .animate-ping,
+  .animate-spin,
+  .animate-caret-blink,
+  .animate-accordion-down,
+  .animate-accordion-up,
+  .animate-collapsible-down,
+  .animate-collapsible-up {
+    animation: none;
   }
 }
 

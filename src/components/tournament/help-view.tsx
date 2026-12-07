@@ -162,7 +162,7 @@ export function HelpView({ homeHref = "#/", plans }: { homeHref?: string; plans?
               onChange={(e) => setQuery(e.target.value)}
               placeholder={t("help.searchPlaceholder")}
               aria-label={t("help.searchAria")}
-              className="min-h-11 bg-background pl-9 pr-10"
+              className="min-h-11 bg-background ps-9 pe-10"
             />
             {query !== "" && (
               <button
@@ -292,7 +292,7 @@ export function HelpView({ homeHref = "#/", plans }: { homeHref?: string; plans?
                             const id = faqHeadingId(cat.id, item.q);
                             return (
                               <AccordionItem key={id} value={id}>
-                                <AccordionTrigger className="min-h-11 py-3 text-left text-sm font-medium sm:text-[15px]">
+                                <AccordionTrigger className="min-h-11 py-3 text-start text-sm font-medium sm:text-[15px]">
                                   {item.q}
                                 </AccordionTrigger>
                                 <AccordionContent className="pb-4">

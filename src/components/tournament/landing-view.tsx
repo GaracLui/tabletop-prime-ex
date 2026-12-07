@@ -193,7 +193,10 @@ export function LandingView({ onOpenEvent }: { onOpenEvent: (id: string) => void
 
   useEffect(() => {
     if (!codeMatchId) return;
-    document.getElementById(`event-card-${codeMatchId}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+    // R111 motion guide: programmatic scroll honors prefers-reduced-motion
+    // (same idiom as the venue dot scroller in share-view).
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    document.getElementById(`event-card-${codeMatchId}`)?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" });
   }, [codeMatchId]);
 
   const filtersActive = query.trim() !== "" || statusFilter !== "all";
@@ -519,7 +522,7 @@ export function LandingView({ onOpenEvent }: { onOpenEvent: (id: string) => void
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder={t("landing.searchPlaceholder")}
                   aria-label={t("landing.finderSearchLabel")}
-                  className="min-h-11 pl-9 pr-9 [&::-webkit-search-cancel-button]:hidden"
+                  className="min-h-11 ps-9 pe-9 [&::-webkit-search-cancel-button]:hidden"
                 />
                 {query !== "" && (
                   <button
@@ -556,7 +559,7 @@ export function LandingView({ onOpenEvent }: { onOpenEvent: (id: string) => void
                     <span
                       aria-hidden
                       className={cn(
-                        "ml-1.5 inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 text-[10px] font-semibold tabular-nums leading-none",
+                        "ms-1.5 inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 text-[10px] font-semibold tabular-nums leading-none",
                         statusFilter === key ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground"
                       )}
                     >
@@ -689,9 +692,9 @@ export function LandingView({ onOpenEvent }: { onOpenEvent: (id: string) => void
               }}
             >
               {deleteEvent.isPending ? (
-                <Loader2 className="mr-1 size-4 animate-spin" aria-hidden />
+                <Loader2 className="me-1 size-4 animate-spin" aria-hidden />
               ) : (
-                <Trash2 className="mr-1 size-4" aria-hidden />
+                <Trash2 className="me-1 size-4" aria-hidden />
               )}
               {t("landing.deletePermanently")}
             </AlertDialogAction>
@@ -735,7 +738,7 @@ function EventCard({
     <Card
       id={`event-card-${event.id}`}
       className={cn(
-        "flex flex-col overflow-hidden pt-0 transition-all hover:shadow-md",
+        "flex flex-col overflow-hidden pt-0 transition-shadow hover:shadow-md",
         codeMatch && "ring-2 ring-amber-500 ring-offset-2 ring-offset-background shadow-md"
       )}
     >
@@ -1198,7 +1201,7 @@ function CreateEventDialogContent({
                   aria-checked={selected}
                   onClick={() => applyBuiltin(p.id)}
                   className={cn(
-                    "min-h-11 rounded-xl border p-3 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+                    "min-h-11 rounded-xl border p-3 text-start transition-[border-color,background-color,box-shadow] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
                     selected
                       ? "border-primary/60 bg-accent/60 shadow-sm ring-1 ring-primary"
                       : "bg-card hover:border-primary/40 hover:bg-accent/30"
@@ -1299,7 +1302,7 @@ function CreateEventDialogContent({
                       aria-checked={selected}
                       onClick={() => applyMine(p)}
                       className={cn(
-                        "min-h-11 w-full rounded-xl border border-dashed p-3 pr-12 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+                        "min-h-11 w-full rounded-xl border border-dashed p-3 pe-12 text-start transition-[border-color,background-color,box-shadow] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
                         selected
                           ? "border-primary/60 bg-accent/60 shadow-sm ring-1 ring-primary"
                           : "bg-card hover:border-primary/40 hover:bg-accent/30"
@@ -1459,7 +1462,7 @@ function CreateEventDialogContent({
                 aria-checked={copyRoster}
                 onClick={() => setCopyRoster((v) => !v)}
                 className={cn(
-                  "flex min-h-11 w-full items-start gap-3 rounded-lg p-2 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+                  "flex min-h-11 w-full items-start gap-3 rounded-lg p-2 text-start transition-[border-color,background-color,box-shadow] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
                   copyRoster ? "bg-accent/40" : "hover:bg-accent/20"
                 )}
               >
@@ -1520,7 +1523,7 @@ function CreateEventDialogContent({
               className="min-h-11 bg-destructive text-white hover:bg-destructive/90 focus-visible:ring-destructive"
               onClick={() => deletePresetTarget && deletePreset(deletePresetTarget)}
             >
-              <Trash2 className="mr-1 size-4" aria-hidden />
+              <Trash2 className="me-1 size-4" aria-hidden />
               {t("common.confirm")}
             </AlertDialogAction>
           </AlertDialogFooter>

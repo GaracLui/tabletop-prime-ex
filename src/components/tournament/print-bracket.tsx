@@ -172,7 +172,7 @@ function BracketSheet({
               : t("printBracket.sheetTitle")}
           </p>
         </div>
-        <p className="text-right text-[11px] leading-snug text-zinc-500">{t("printBracket.printed", { date: generatedAt })}</p>
+        <p className="text-end text-[11px] leading-snug text-zinc-500">{t("printBracket.printed", { date: generatedAt })}</p>
       </div>
 
       {elimCountZero(sections) ? (

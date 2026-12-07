@@ -98,11 +98,11 @@ export function RecoveryEntryRow({ testIdPrefix }: { testIdPrefix: "landing" | "
         <KeyRound className="size-4 text-primary" aria-hidden />
         {t("recovery.entryTitle")}
         {saved ? (
-          <Badge variant="secondary" className="ml-1" data-testid={`${testIdPrefix}-recovery-saved-badge`}>
+          <Badge variant="secondary" className="ms-1" data-testid={`${testIdPrefix}-recovery-saved-badge`}>
             {t("recovery.savedBadge")}
           </Badge>
         ) : (
-          <Badge variant="outline" className="ml-1 border-amber-500/60 text-amber-700 dark:text-amber-400" data-testid={`${testIdPrefix}-recovery-unsaved-badge`}>
+          <Badge variant="outline" className="ms-1 border-amber-500/60 text-amber-700 dark:text-amber-400" data-testid={`${testIdPrefix}-recovery-unsaved-badge`}>
             {t("recovery.unsavedBadge")}
           </Badge>
         )}

@@ -305,7 +305,7 @@ export function StaffTeamBlock({ event }: { event: ApiEventDetail }) {
           </p>
         ) : (
           // R107: staff roster scrolls on its own — focusable named region.
-          <ScrollRegion className="max-h-64 overflow-y-auto scroll-slim pr-1" label={t("staff.teamAria")}>
+          <ScrollRegion className="max-h-64 overflow-y-auto scroll-slim pe-1" label={t("staff.teamAria")}>
             <ul className="space-y-1.5">
             {staff.map((member) => (
               <li

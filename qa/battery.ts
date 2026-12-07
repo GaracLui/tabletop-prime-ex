@@ -8,13 +8,18 @@
 // Usage: `bun qa/battery.ts` (BASE defaults to http://localhost:3000).
 // Cleans up every event it creates; the user's real events are untouched.
 
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
 import { CLIENT_METRICS } from "../src/lib/usage";
 import { messages } from "../src/lib/i18n/messages";
 
 const BASE = process.env.QA_BASE ?? "http://localhost:3000";
+// R111: canonical origin the app under test is expected to emit. Dev servers
+// emit their own origin (R50); production builds emit the live domain (R68
+// hardening — never localhost). Set QA_SITE_ORIGIN when QA runs against a
+// production-mode server.
+const SITE_ORIGIN = process.env.QA_SITE_ORIGIN ?? BASE;
 const ROOT = join(import.meta.dir, "..");
 
 let failures = 0;
@@ -27,6 +32,17 @@ function check(name: string, cond: boolean, extra = "") {
     failures++;
     console.log(`  FAIL ${checks} - ${name} ${extra}`);
   }
+}
+
+// R111: recursive source walk for repo-wide negative pins.
+function listSrcFiles(dir: string): string[] {
+  const out: string[] = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const p = join(dir, entry.name);
+    if (entry.isDirectory()) out.push(...listSrcFiles(p));
+    else if (/\.(tsx?|css)$/.test(entry.name)) out.push(p);
+  }
+  return out;
 }
 
 async function api(path: string, method = "GET", body?: unknown, headers?: Record<string, string>) {
@@ -1436,7 +1452,7 @@ async function main() {
     for (const [path, h1] of pages) {
       const pg = await api(path);
       check(`seo: ${path} serves 200`, pg.status === 200, `got ${pg.status}`);
-      check(`seo: ${path} canonical is itself`, pg.text.includes(`rel="canonical" href="${BASE}${path}"`), pg.text.match(/rel="canonical"[^>]*>/)?.[0] ?? "no canonical");
+      check(`seo: ${path} canonical is itself`, pg.text.includes(`rel="canonical" href="${SITE_ORIGIN}${path}"`), pg.text.match(/rel="canonical"[^>]*>/)?.[0] ?? "no canonical");
       check(`seo: ${path} is indexable (no noindex)`, pg.status === 200 && !pg.text.includes("noindex"));
       check(`seo: ${path} SSRs its <h1>`, pg.text.includes(h1), `expected "${h1}" in HTML`);
     }
@@ -2053,6 +2069,91 @@ async function main() {
       "r108: llms.txt documents cross-device recovery + hash-only keys",
       read("public/llms.txt").includes("export / import / rebind") &&
         read("public/llms.txt").includes("SHA-256 hash")
+    );
+  }
+
+  // ---------- R111: CSS layer (reduce rework + browser UI theming + dedup + logical props) ----------
+  {
+    const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
+    const css = read("src/app/globals.css");
+    const routeE = read("src/app/e/[code]/route.ts");
+    const landing = read("src/components/tournament/landing-view.tsx");
+    const scoring = read("src/components/tournament/scoring-tab.tsx");
+    const share = read("src/components/tournament/share-view.tsx");
+    // F1 — the global kill switch is gone; color feedback survives reduce
+    check(
+      "r111: no global 0.01ms animation/transition kill switch remains",
+      !css.includes("duration: 0.01ms") &&
+        !css.includes("duration:0.01ms") &&
+        !/prefers-reduced-motion: reduce\)\s*\{\s*\*/.test(css)
+    );
+    check(
+      "r111: reduce block declared once (parameter-adjustment strategy)",
+      (css.match(/@media \(prefers-reduced-motion: reduce\)/g) ?? []).length === 1
+    );
+    check(
+      "r111: tw-animate spatial components neutralized under reduce",
+      css.includes("--tw-enter-scale: 1") && css.includes("--tw-exit-translate-x: 0")
+    );
+    check(
+      "r111: persistent + height-reveal animations stop under reduce",
+      css.includes(".animate-spin,") &&
+        css.includes(".animate-pulse,") &&
+        css.includes(".animate-accordion-down,")
+    );
+    check(
+      "r111: all three JS scroll sites honor prefers-reduced-motion",
+      landing.includes('behavior: reduce ? "auto" : "smooth"') &&
+        scoring.includes('behavior: reduce ? "auto" : "smooth"') &&
+        share.includes('behavior: reduce ? "auto" : "smooth"')
+    );
+    check(
+      "r111: pre-hydration boot spinner honors reduce too",
+      routeE.includes("@media (prefers-reduced-motion: reduce)") &&
+        routeE.includes(".spin { animation: none; }")
+    );
+    // F2 — browser-painted UI follows the scheme
+    check(
+      "r111: color-scheme declared for light and dark",
+      css.includes("color-scheme: light;") && css.includes("color-scheme: dark;")
+    );
+    // F4 — badge dedup with every historical name alive
+    check(
+      "r111: duplicated badge bodies merged via :is()",
+      css.includes(":is(.badge-locked, .badge-active)") &&
+        css.includes(":is(.badge-pending, .badge-checkin)") &&
+        css.includes(":is(.badge-missing, .badge-draft)")
+    );
+    check(
+      "r111: all 8 badge class names still resolvable",
+      ["locked", "pending", "disputed", "missing", "draft", "active", "checkin", "finished"].every(
+        (n) => css.includes(`.badge-${n}`) || css.includes(`.badge-${n},`)
+      )
+    );
+    // F6 — transitions declared per property; fills animate on the compositor
+    // (the needle is split so Tailwind's scanner never sees the utility name here)
+    const blanket = "transition-" + "all";
+    check(
+      "r111: blanket transition utility is gone from every src file",
+      !listSrcFiles(join(ROOT, "src")).some((f) => readFileSync(f, "utf8").includes(blanket))
+    );
+    check(
+      "r111: venue progress bars fill via scaleX + origin-left (no width animation)",
+      share.includes("origin-left rounded-full transition-transform duration-700") &&
+        share.includes("scaleX(${") &&
+        !share.includes("style={{ width: `${")
+    );
+    // F5 — logical properties (css guide flip-test passed on spacing/alignment)
+    check(
+      "r111: no physical padding/margin/alignment utilities remain in src",
+      !listSrcFiles(join(ROOT, "src")).some((f) =>
+        /\b(pl|pr|ml|mr)-[0-9]|\b(ml|mr)-auto\b|\btext-(left|right)\b/.test(readFileSync(f, "utf8"))
+      )
+    );
+    // F7 — UA-painted UI branded, not re-created
+    check(
+      "r111: ::selection + accent-color take the brand tokens",
+      css.includes("::selection") && css.includes("accent-color: var(--primary)")
     );
   }
 

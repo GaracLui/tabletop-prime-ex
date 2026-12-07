@@ -158,7 +158,7 @@ export function TournamentFooter() {
                     data-testid="footer-feedback"
                     title={t("footer.feedback")}
                   >
-                    <MessageSquarePlus className="mr-1 inline size-3.5 align-[-2px]" aria-hidden />
+                    <MessageSquarePlus className="me-1 inline size-3.5 align-[-2px]" aria-hidden />
                     {t("footer.feedback")}
                   </button>
                 }

@@ -216,7 +216,10 @@ function RoundScorer({
   useEffect(() => {
     if (!focusedPairingId) return;
     const timer = setTimeout(() => {
-      document.getElementById(`score-${focusedPairingId}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+      // R111 motion guide: programmatic scroll honors prefers-reduced-motion
+      // (same idiom as the venue dot scroller in share-view).
+      const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      document.getElementById(`score-${focusedPairingId}`)?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" });
       onConsumeFocus();
     }, 250);
     return () => clearTimeout(timer);
@@ -533,7 +536,7 @@ function TableScoreCard({
                         value={row.gamePoints}
                         disabled={!editable}
                         onChange={(e) => onDraftChange(player.id, { ...row, gamePoints: Math.max(0, Number(e.target.value) || 0) })}
-                        className={cn("min-h-11 text-right tabular-nums", !gameOn && "opacity-60")}
+                        className={cn("min-h-11 text-end tabular-nums", !gameOn && "opacity-60")}
                         aria-label={t("scoring.gamePointsFor", { name: player.name })}
                       />
                     </div>
@@ -549,7 +552,7 @@ function TableScoreCard({
                         value={row.bonus}
                         disabled={!editable}
                         onChange={(e) => onDraftChange(player.id, { ...row, bonus: Number(e.target.value) || 0 })}
-                        className={cn("min-h-11 text-right tabular-nums", !bonusOn && "opacity-60")}
+                        className={cn("min-h-11 text-end tabular-nums", !bonusOn && "opacity-60")}
                         aria-label={t("scoring.bonusAria", { name: player.name })}
                       />
                     </div>
@@ -569,7 +572,7 @@ function TableScoreCard({
                           onChange={(e) =>
                             onDraftChange(player.id, { ...row, tiebreakPoints: Math.max(0, Number(e.target.value) || 0) })
                           }
-                          className="min-h-11 text-right tabular-nums"
+                          className="min-h-11 text-end tabular-nums"
                           aria-label={t("scoring.tiebreakFor", { name: player.name })}
                         />
                       </div>

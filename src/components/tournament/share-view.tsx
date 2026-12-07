@@ -719,10 +719,10 @@ export function ShareView({
         >
           <div
             className={cn(
-              "h-full rounded-full transition-all duration-700 ease-out",
+              "h-full w-full origin-left rounded-full transition-transform duration-700 ease-out",
               focusDone === tables.length ? "bg-emerald-500" : "bg-primary"
             )}
-            style={{ width: `${tables.length > 0 ? (focusDone / tables.length) * 100 : 0}%` }}
+            style={{ transform: `scaleX(${tables.length > 0 ? focusDone / tables.length : 0})` }}
           />
         </div>
       </div>
@@ -759,10 +759,10 @@ export function ShareView({
         >
           <div
             className={cn(
-              "h-full rounded-full transition-all duration-700 ease-out",
+              "h-full w-full origin-left rounded-full transition-transform duration-700 ease-out",
               focusDone === tables.length ? "bg-emerald-500" : "bg-primary"
             )}
-            style={{ width: `${tables.length > 0 ? (focusDone / tables.length) * 100 : 0}%` }}
+            style={{ transform: `scaleX(${tables.length > 0 ? focusDone / tables.length : 0})` }}
           />
         </div>
       </div>
@@ -800,10 +800,10 @@ export function ShareView({
           <div className="fixed inset-x-0 top-0 z-50" aria-hidden>
             <div
               className={cn(
-                "h-1 transition-[width] duration-300 ease-linear",
+                "h-1 w-full origin-left transition-transform duration-300 ease-linear",
                 paused ? "bg-amber-500" : "bg-primary"
               )}
-              style={{ width: `${progressPct}%` }}
+              style={{ transform: `scaleX(${progressPct / 100})` }}
             />
           </div>
 
@@ -957,7 +957,7 @@ export function ShareView({
                             <span
                               aria-hidden
                               className={cn(
-                                "transition-all",
+                                "transition-[scale,background-color]",
                                 isTable ? "size-2 rounded-full" : "size-2 rounded-[3px]",
                                 active
                                   ? "scale-125 bg-primary"
@@ -1012,7 +1012,7 @@ export function ShareView({
               </div>
 
               {/* Row B — broadcast settings: rotation interval, fullscreen, exit. */}
-              <div className="flex flex-wrap items-center justify-center gap-0.5 sm:border-l sm:pl-1.5">
+              <div className="flex flex-wrap items-center justify-center gap-0.5 sm:border-l sm:ps-1.5">
               <div role="group" aria-label={t("venue.tvIntervalAria")} className="flex shrink-0 items-center gap-0.5">
                 {([10, 20, 30] as const).map((sec) => (
                   <button
@@ -1178,12 +1178,12 @@ function VenueHeader({
           {t("venue.screen")}
           {connError ? (
             <>
-              <WifiOff className="ml-1 size-3 animate-pulse" aria-hidden />
+              <WifiOff className="ms-1 size-3 animate-pulse" aria-hidden />
               <span className="sr-only">{t("venue.reconnecting")}</span>
             </>
           ) : (
             <>
-              <span className="relative ml-1 flex size-2" aria-hidden>
+              <span className="relative ms-1 flex size-2" aria-hidden>
                 <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-500 opacity-60" />
                 <span className="relative inline-flex size-2 rounded-full bg-emerald-600" />
               </span>
@@ -1509,7 +1509,7 @@ function VenueStandings({ data, tv = false, embed = false }: { data: ShareViewRe
                 aria-pressed={activeGroup === key}
               >
                 {key || t("groups.ungrouped")}
-                <span className="ml-1 text-[11px] font-normal tabular-nums opacity-70">
+                <span className="ms-1 text-[11px] font-normal tabular-nums opacity-70">
                   {data.groupStandings?.[key]?.length ?? 0}
                 </span>
               </Button>
@@ -1608,7 +1608,7 @@ function VenueStandings({ data, tv = false, embed = false }: { data: ShareViewRe
                     onChange={(e) => setNameQuery(e.target.value)}
                     placeholder={t("venue.searchPh")}
                     aria-label={t("venue.searchPh")}
-                    className="h-11 pl-8"
+                    className="h-11 ps-8"
                   />
                 </div>
                 {nameQuery.trim() !== "" && standingsVisible.length === 0 && (
@@ -1626,8 +1626,8 @@ function VenueStandings({ data, tv = false, embed = false }: { data: ShareViewRe
             >
               <table className={cn("w-full", tv ? "text-base" : "text-sm")}>
                 <thead className="sticky top-0 bg-card">
-                  <tr className={cn("border-b text-left text-muted-foreground", tv ? "text-sm" : "text-xs")}>
-                    <th scope="col" className="py-2.5 pl-3 font-medium">#</th>
+                  <tr className={cn("border-b text-start text-muted-foreground", tv ? "text-sm" : "text-xs")}>
+                    <th scope="col" className="py-2.5 ps-3 font-medium">#</th>
                     <th scope="col" className="py-2.5 font-medium">{t("standings.colPlayer")}</th>
                     {showWins && <th scope="col" className="py-2.5 text-center font-medium">{t("standings.colWins")}</th>}
                     {showGame && <th scope="col" className="py-2.5 text-center font-medium">{t("standings.colGamePts")}</th>}
@@ -1640,13 +1640,13 @@ function VenueStandings({ data, tv = false, embed = false }: { data: ShareViewRe
                           </th>
                         )
                     )}
-                    <th scope="col" className="py-2.5 pr-3 text-right font-medium">{t("standings.colPoints")}</th>
+                    <th scope="col" className="py-2.5 pe-3 text-end font-medium">{t("standings.colPoints")}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {standingsVisible.map((row) => (
                     <tr key={row.playerId} className={cn("border-b last:border-0 hover:bg-muted/40", tv && "text-base")}>
-                      <td className={cn("pl-3 tabular-nums text-muted-foreground", tv ? "py-3.5" : "py-2.5")}>
+                      <td className={cn("ps-3 tabular-nums text-muted-foreground", tv ? "py-3.5" : "py-2.5")}>
                         <div className="flex flex-col items-start">
                           <span className="flex items-center gap-1">
                             {row.rank <= 3 && row.roundsPlayed > 0 ? (
@@ -1699,7 +1699,7 @@ function VenueStandings({ data, tv = false, embed = false }: { data: ShareViewRe
                             type="button"
                             onClick={() => setJourneyPlayer({ id: row.playerId, name: row.name, rank: row.rank })}
                             aria-label={t("history.viewAria", { name: row.name })}
-                            className="group -my-1.5 flex min-h-11 w-full items-center gap-2 rounded-md px-1.5 text-left transition-colors hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                            className="group -my-1.5 flex min-h-11 w-full items-center gap-2 rounded-md px-1.5 text-start transition-colors hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                           >
                             <PlayerAvatar name={row.name} />
                             <span className="truncate font-medium underline-offset-4 group-hover:underline">{row.name}</span>
@@ -1732,7 +1732,7 @@ function VenueStandings({ data, tv = false, embed = false }: { data: ShareViewRe
                             </td>
                           )
                       )}
-                      <td className={cn("pr-3 text-right font-semibold tabular-nums", tv ? "py-3.5" : "py-2.5")}>{row.points}</td>
+                      <td className={cn("pe-3 text-end font-semibold tabular-nums", tv ? "py-3.5" : "py-2.5")}>{row.points}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -1983,7 +1983,7 @@ function RecentResults({
                 >
                   R{r.round} · T{r.table}
                   {age !== null && (
-                    <span className="ml-1.5 border-l border-border/60 pl-1.5 font-sans">{age}</span>
+                    <span className="ms-1.5 border-l border-border/60 ps-1.5 font-sans">{age}</span>
                   )}
                 </span>
                 <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
@@ -2122,7 +2122,7 @@ function SelfCheckInCard({ data }: { data: ShareViewResponse }) {
               onChange={(e) => setQuery(e.target.value)}
               placeholder={t("venue.checkin.searchPh")}
               aria-label={t("venue.checkin.searchPh")}
-              className="h-11 w-full rounded-lg border bg-card pl-8 pr-3 text-sm outline-none transition-colors placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
+              className="h-11 w-full rounded-lg border bg-card ps-8 pe-3 text-sm outline-none transition-colors placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
             />
           </div>
 
@@ -2156,7 +2156,7 @@ function SelfCheckInCard({ data }: { data: ShareViewResponse }) {
                   ) : (
                     <button
                       type="button"
-                      className="flex min-h-11 w-full items-center gap-2.5 rounded-lg border bg-card px-3 py-2 text-left text-sm font-medium transition-all hover:border-primary/50 hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className="flex min-h-11 w-full items-center gap-2.5 rounded-lg border bg-card px-3 py-2 text-start text-sm font-medium transition-[border-color,background-color,box-shadow] hover:border-primary/50 hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       onClick={() => setConfirmTarget({ id: p.id, name: p.name })}
                       aria-label={t("venue.checkin.tapAria", { name: p.name })}
                     >
@@ -2265,7 +2265,7 @@ function FocusTableCard({
           {table.players.map((name) => (
             <li
               key={name}
-              className="flex items-center gap-2 rounded-full bg-muted/70 py-2 pl-2 pr-5 text-lg font-semibold"
+              className="flex items-center gap-2 rounded-full bg-muted/70 py-2 ps-2 pe-5 text-lg font-semibold"
             >
               <PlayerAvatar name={name} />
               {name}
@@ -2393,10 +2393,10 @@ function VenueTables({
               >
                 <div
                   className={cn(
-                    "h-full rounded-full transition-all duration-700 ease-out",
+                    "h-full w-full origin-left rounded-full transition-transform duration-700 ease-out",
                     all ? "bg-emerald-500" : "bg-primary"
                   )}
-                  style={{ width: `${total > 0 ? (done / total) * 100 : 0}%` }}
+                  style={{ transform: `scaleX(${total > 0 ? done / total : 0})` }}
                 />
               </div>
             </div>
@@ -2447,7 +2447,7 @@ function VenueTables({
                     onChange={(e) => setNameQuery(e.target.value)}
                     placeholder={t("venue.searchPh")}
                     aria-label={t("venue.searchPh")}
-                    className="h-11 pl-8"
+                    className="h-11 ps-8"
                   />
                 </div>
                 {q !== "" && matchCount === 0 && (
@@ -2504,7 +2504,7 @@ function VenueTables({
                       <li
                         key={name}
                         className={cn(
-                          "flex items-center gap-1.5 rounded-full py-1 pl-1 pr-2.5 font-medium",
+                          "flex items-center gap-1.5 rounded-full py-1 ps-1 pe-2.5 font-medium",
                           tv ? "text-sm" : "text-xs",
                           hit ? "bg-primary/15 text-primary" : "bg-muted/70"
                         )}
@@ -2620,7 +2620,7 @@ function VenueBonusRounds({ rounds }: { rounds: ShareViewResponse["bonusRounds"]
                     {table.players.map((name) => (
                       <li
                         key={name}
-                        className="flex items-center gap-1.5 rounded-full bg-muted/70 py-1 pl-1 pr-2.5 text-xs font-medium"
+                        className="flex items-center gap-1.5 rounded-full bg-muted/70 py-1 ps-1 pe-2.5 text-xs font-medium"
                       >
                         <PlayerAvatar name={name} />
                         {name}

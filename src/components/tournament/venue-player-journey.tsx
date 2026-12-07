@@ -51,7 +51,7 @@ export function VenuePlayerJourneyDialog({
       <DialogContent className="max-h-[90vh] overflow-hidden sm:max-w-lg" scrollBody={false}>
         <div className="-m-6 flex max-h-[calc(90vh-3rem)] flex-col">
           <div className="border-b p-6 pb-4">
-            <DialogHeader className="space-y-0 text-left">
+            <DialogHeader className="space-y-0 text-start">
               <DialogTitle className="flex items-center gap-3">
                 <PlayerAvatar name={player.name} />
                 <span className="min-w-0 truncate">{player.name}</span>

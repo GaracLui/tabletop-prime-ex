@@ -233,7 +233,7 @@ export function PrintSlipsDialog({
                   aria-checked={selected}
                   onClick={() => setLayout(opt.value)}
                   className={cn(
-                    "min-h-11 rounded-xl border p-2.5 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+                    "min-h-11 rounded-xl border p-2.5 text-start transition-[border-color,background-color,box-shadow] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
                     selected
                       ? "border-primary/60 bg-accent/60 shadow-sm ring-1 ring-primary"
                       : "bg-card hover:border-primary/40 hover:bg-accent/30"

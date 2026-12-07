@@ -135,7 +135,7 @@ function PlayerSearchRow({
         onChange={(e) => onChange(e.target.value)}
         placeholder={t("rounds.playerSearchPh")}
         aria-label={t("rounds.playerSearchPh")}
-        className="h-9 pl-8"
+        className="h-9 ps-8"
       />
     </div>
   );
@@ -662,7 +662,7 @@ export function RoundsTab({
                   onChange={(e) => setByePointsStr(e.target.value)}
                   placeholder={t("rounds.byeDefault", { n: event.scoringRules.byePoints })}
                   aria-label={t("rounds.byeAria")}
-                  className="h-9 w-24 text-right tabular-nums"
+                  className="h-9 w-24 text-end tabular-nums"
                 />
                 <p className="mt-1.5 text-xs text-muted-foreground">{t("rounds.byeHint", { n: event.scoringRules.byePoints })}</p>
               </div>
@@ -734,7 +734,7 @@ export function RoundsTab({
                           />
                           <span className="truncate">{p.name}</span>
                           {p.group && (
-                            <span className="ml-auto shrink-0 rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
+                            <span className="ms-auto shrink-0 rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
                               {p.group}
                             </span>
                           )}
@@ -1424,7 +1424,7 @@ function RoundCard({
               <Users className="mt-0.5 size-4 shrink-0" aria-hidden />
               <span>{t("rounds.swapModeHint")}</span>
               {(swapPending || replacePending) && (
-                <Loader2 className="ml-auto size-4 shrink-0 animate-spin" aria-hidden />
+                <Loader2 className="ms-auto size-4 shrink-0 animate-spin" aria-hidden />
               )}
             </div>
             <div className="mt-2">
@@ -1491,7 +1491,7 @@ function RoundCard({
                       {t("rounds.tableN", { n: pairing.tableNumber })}
                       {pool && (
                         <span
-                          className="ml-0.5 inline-flex shrink-0 items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-primary"
+                          className="ms-0.5 inline-flex shrink-0 items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-primary"
                           title={t("groups.label")}
                         >
                           <Tag className="size-2.5" aria-hidden />
@@ -1541,7 +1541,7 @@ function RoundCard({
                               onPointerDown={(e) => beginSeatDrag(e, pid)}
                               onClick={() => tapPlayer(pid)}
                               className={cn(
-                                "flex min-h-11 w-full cursor-grab touch-none select-none items-center gap-2 rounded-md border px-2 text-sm transition-all active:cursor-grabbing",
+                                "flex min-h-11 w-full cursor-grab touch-none select-none items-center gap-2 rounded-md border px-2 text-sm transition-[border-color,background-color,box-shadow,scale] active:cursor-grabbing",
                                 isSelected
                                   ? "border-amber-500 bg-amber-100 shadow-sm ring-2 ring-amber-500/50 dark:bg-amber-950/70"
                                   : "border-dashed border-amber-400/70 bg-background/60 hover:bg-amber-100/70 dark:hover:bg-amber-950/40",
@@ -2203,7 +2203,7 @@ function BonusRoundDialog({
                   onChange={(e) => setByePointsStr(e.target.value)}
                   placeholder={t("rounds.byeDefault", { n: event.scoringRules.byePoints })}
                   aria-label={t("rounds.byeAria")}
-                  className="h-9 w-24 text-right tabular-nums"
+                  className="h-9 w-24 text-end tabular-nums"
                 />
               </div>
             )}

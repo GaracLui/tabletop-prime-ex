@@ -162,7 +162,7 @@ export function OrganizerLockScreen({
                   autoComplete="off"
                   autoCapitalize="off"
                   spellCheck={false}
-                  className="min-h-11 pr-11"
+                  className="min-h-11 pe-11"
                   aria-invalid={!!errorKey}
                   aria-describedby={errorKey ? "lock-error" : undefined}
                   autoFocus
@@ -370,7 +370,7 @@ function ManageDialogContent({ event, onClose }: { event: ApiEventDetail; onClos
                 onChange={(e) => setNext(e.target.value)}
                 placeholder={t("auth.phNewPasscode")}
                 autoComplete="new-password"
-                className="min-h-11 pr-11 font-mono"
+                className="min-h-11 pe-11 font-mono"
                 aria-invalid={!!inlineError}
               />
               <Button
@@ -457,7 +457,7 @@ function ManageDialogContent({ event, onClose }: { event: ApiEventDetail; onClos
                 });
               }}
             >
-              {auth.setPasscode.isPending && <Loader2 className="mr-1 size-4 animate-spin" aria-hidden />}
+              {auth.setPasscode.isPending && <Loader2 className="me-1 size-4 animate-spin" aria-hidden />}
               {t("auth.removePasscode")}
             </AlertDialogAction>
           </AlertDialogFooter>

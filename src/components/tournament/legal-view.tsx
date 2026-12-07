@@ -90,7 +90,7 @@ export function LegalDocView({ kind, homeHref = "#/" }: { kind: LegalKind; homeH
                     {section.heading}
                   </h2>
                 </div>
-                <div className="mt-1.5 space-y-1.5 pl-[34px]">
+                <div className="mt-1.5 space-y-1.5 ps-[34px]">
                   {section.body.map((paragraph) => (
                     <p
                       key={paragraph.slice(0, 32)}

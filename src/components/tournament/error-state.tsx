@@ -32,7 +32,7 @@ export function ErrorState({
           <p className="font-semibold">{title ?? t("common.somethingWrong")}</p>
           <p className="text-sm text-muted-foreground">{message}</p>
           {details && details.length > 0 && (
-            <ul className="text-xs text-muted-foreground list-disc pl-4 space-y-0.5">
+            <ul className="text-xs text-muted-foreground list-disc ps-4 space-y-0.5">
               {details.slice(0, 4).map((d, i) => (
                 <li key={i}>{d}</li>
               ))}

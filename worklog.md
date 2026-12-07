@@ -2038,3 +2038,67 @@ Task: Round 108 — modern web standards from Modern Web Guidance across UI, UX,
 - venue-tv/venue-focus prefs persist per device ("on" while testing) — cleared with storage at hygiene time; harmless either way.
 - Rebind count-then-update refactor (R106 review, Medium) still its own candidate round; USAGE_SALT production env confirmation still the user's Vercel-side check.
 - Next-round candidates (priority order): ① first-run onboarding checklist (dual-persona gap, now the last unclaimed UX item); ② judge-call repositioning (judge_call_opened = 0 for a month); ③ rebind count→updateMany simplification; ④ the R105 fork decision still needs the user's Supabase `Event` row count.
+
+---
+Task ID: 70
+Agent: Z.ai Code (main session — user: "make an audit of another part of the website project, using the Skills of modern-web-guidance")
+Task: Round 110 — CSS/styling-layer audit (read-only; restored record). NOTE: the original R110 worklog entry was lost with the recycled sandbox that held the unpushed R109 commit (53f28b2) and the uncommitted R110 append. This record is re-created from the session's audit notes so the round trail stays continuous. No source file was modified in R110.
+
+### Current project status description/assessment
+- Audit target chosen for coverage: the CSS layer (globals.css + Tailwind utility usage + build-time CSS output). Previous rounds had covered SEO/GEO (R106), a11y regions (R107), UI/UX (R108), JS bundle (R109) — CSS had never been audited on its own.
+- Guides consulted: `css/css.md` (discipline), `ui-behaviors/motion.md`, `visual-design/browser-ui-theming.md`.
+- Audit-first inventory (verified, not assumed): tw-animate-css tree-shakes perfectly (only used utilities ship); all 12 `!important` declarations have owners (5 reduce-kill, 6 print isolation, 1 shadcn dropdown); no JS waits on animation/transition events anywhere; no scroll listeners; no inline magic numbers; scroll-region provides accessible scrolling for every thin-scrollbar container.
+
+### Findings (F1–F7)
+- **F1 (Medium-High)** — the R57 global reduce kill switch (`globals.css` @media prefers-reduced-motion: reduce → `animation-duration/transition-duration: 0.01ms !important` on `*`) contradicts the motion guide: the guide explicitly forbids global `animation-duration: 0.01ms` (can make animations MORE jarring) and requires non-motion transitions (color/background feedback) to stay enabled. Census: 94 transition-carrying sites, ~87 of them non-motion (hover/focus color/shadow feedback) silenced for reduce users. Safe to rework: nothing waits on animation events.
+- **F2 (Medium)** — no `color-scheme` anywhere: dark mode never reached UA scrollbars, form controls, or the Canvas default. Two-line fix.
+- **F3 (Low/Info)** — authored oklch tokens ship compiled as sRGB hex/Lab (Lightning CSS target normalization). Visually identical, in-gamut; do NOT hand-edit hex. Record-only.
+- **F4 (Low)** — 8 `.badge-*` classes share 5 bodies; `badge-locked ≡ badge-active`, `badge-pending ≡ badge-checkin`, `badge-missing ≡ badge-draft` character-identical. Merge via `:is()`, keep all 8 names (QA pins).
+- **F5 (Low)** — physical over logical utilities (~120 sites: pl-/pr-/ml-/mr-/text-left/text-right + ml-auto pushers). css.md rule: prefer logical, but flip-test each site.
+- **F6 (Low)** — ① progress fills animate `width` (layout-animated); ② 23 `transition-all` sites (R109-state count) should declare per-property lists.
+- **F7 (Info)** — optional browser-UI polish: `::selection`, `accent-color` (brand the UA-painted bits instead of re-creating them).
+
+### Recommended order (recorded)
+① F1+F2 together (motion rework + scheme) · ② F4 badge merge · ③ F5 + F6② as one mechanical cleanup pass · ④ F3 record-only, F6①/F7 polish.
+
+---
+Task ID: 71
+Agent: Z.ai Code (main session — user: "Let's make the next round R111, solving the next points: F1 … F2 … F3–F7 …")
+Task: Round 111 — implement every R110 CSS finding (F1–F7) per the motion / browser-ui-theming / css / reduce-style-repetition / individual-transform-properties guides.
+
+### Current project status description/assessment
+- Environment incident, resolved: the sandbox recycle destroyed the workstation; the GitHub remote only had the R108-era push (07f35b6). The unpushed R109 commit (53f28b2) and the R110 worklog append were lost for good. The workstation was rebuilt by re-cloning the repo (R108 state) and re-installing deps; the R110 findings were re-recorded (Task ID 70 above) from session notes. CONSEQUENCE: R111 runs on the R108 base (battery 341), not on R109 — the JS modernization (deps pruning, framer-motion→CSS, sort sites, loaf probe) is gone and needs a re-run. F6①'s original target (`ttp-fill` keyframe) was an R109 artifact; the equivalent live target — four width-animated progress bars — is fixed here instead.
+- QA surfaces revalidated after the rebuild: dev db fixtures intact (4 protected codes), `/api/health` db:true.
+
+### Completed modifications
+- **F1 — reduce-motion rework (globals.css)**: the global `*` kill switch is gone. New scoped block under `@media (prefers-reduced-motion: reduce)`:
+  - `.animate-in/.animate-out`: the tw-animate-css spatial components (translate/scale/rotate via `--tw-enter-*/--tw-exit-*` registered custom properties) are restored to identity — entrance/exit collapse to a pure opacity fade (non-motion kept, spatial gone, final state preserved).
+  - `.animate-pulse/.animate-ping/.animate-spin/.animate-caret-blink/.animate-accordion-down/up/.animate-collapsible-down/up`: `animation: none` (persistent/idle animations off; static glyph still communicates state; height reveals show content immediately).
+  - Unlayered author rules beat the utilities layer (cascade layers > specificity), same mechanism the old kill switch relied on.
+  - Non-motion transitions (color/background/border/shadow on ~94 sites) are enabled again for reduce users — the point of the rework. Zero `hover:translate/scale` sites exist in src (census), so nothing spatial sneaks back in through transitions.
+  - Scroll motion: no CSS `scroll-behavior` exists; the three JS `scrollIntoView({behavior:"smooth"})` sites now read the preference (`landing-view` join-card scroll, `scoring-tab` focus scroll — `share-view` already did). The pre-hydration boot spinner (`/e/[code]` route) honors reduce too.
+  - Guide note: strategy is "adjust parameters under reduce" (the guide's sanctioned alternative to no-preference opt-in) because the animation declarations live in a library's utilities — there is no declaration site of our own to wrap.
+- **F2 — color-scheme (globals.css)**: `:root { color-scheme: light }` + `.dark { color-scheme: dark }`. Verified live: computed `colorScheme` flips light→dark with the next-themes class toggle.
+- **F4 — badge dedup (globals.css)**: 8 class names → 5 rule bodies via `:is(.badge-locked, .badge-active)`, `:is(.badge-pending, .badge-checkin)`, `:is(.badge-missing, .badge-draft)` + disputed/finished singletons. All 8 names still resolve (battery pin).
+- **F5 — logical properties (mechanical sweep, 50 files)**: `pl-*→ps-*`, `pr-*→pe-*`, `ml-*→ms-*`, `mr-*→me-*`, `ml-auto/mr-auto→ms/me-auto` (the css-layout guide's own "push to far end" rule), `text-left/right→text-start/end`, `pl-[34px]→ps-[34px]`. Flip-test applied per css.md: spacing around text content and reading-direction alignment converted; geometry/positioning (sheet sides, overlays, dot grids, print layout, boot page) deliberately stays physical. Zero leftovers; zero false positives outside class strings.
+- **F6② — transition-all eliminated (27 sites, 16 files)**: every site now declares its actual changing properties — e.g. button `transition-[color,background-color,border-color,box-shadow,opacity]`, option-button pattern `transition-[border-color,background-color,box-shadow]` (+opacity where disabled fades exist), toast `transition-[translate]` (v4 swipe uses the `translate` property), sidebar rail `transition-[translate]`, accordion trigger `transition-[border-color,box-shadow,text-decoration-color,opacity]`, seat-drag chip `…,scale`, OTP slot `transition-[border-color,box-shadow]`, switch `transition-[background-color,border-color,box-shadow]`, navigation link `transition-[color,background-color,box-shadow]`, landing card `transition-shadow`. Battery pins zero occurrences repo-wide (needle string-split so Tailwind's scanner can't resurrect the utility).
+- **F6① — width-animating fills → compositor (share-view, 4 bars)**: three venue progress fills + the TV rotation OSD now render `scaleX(fraction)` with `origin-left w-full` + `transition-transform` (duration/ease preserved). No `style={{width:%}}` remains. Framer-driven bar untouched (MotionConfig handles it).
+- **F7 — browser-UI branding (globals.css)**: `::selection { background: var(--primary); color: var(--primary-foreground) }` (documented AA pair in both schemes) + `:root { accent-color: var(--primary) }`. Verified live in the browser. Deliberately skipped: `corner-shape: squircle` (Chrome-139-only, purely decorative, no beneficiary site) and `overflow-clip` conversions (no audited site needed the margin control; churn avoided).
+- **F3 — record-only** (per R110): Lightning CSS compiles oklch tokens to sRGB/Lab per its targets; visually identical, in-gamut; hex values stay build artifacts. No code change.
+- **Battery 341→354 (+13 pins, section R111)**: no global 0.01ms kill / reduce block declared exactly once / spatial custom-prop zeroing present / persistent-kill list present / all three scroll sites honor reduce / boot spinner reduce rule / color-scheme light+dark / :is() badge merge + all 8 names / repo-wide no-transition-all walk / scaleX+origin-left fills with no width styles / repo-wide no physical pl/pr/ml/mr/text-left/right walk / ::selection + accent-color. Harness fix: canonical checks now take `QA_SITE_ORIGIN` (defaults to QA_BASE) — R68 makes production emit the live domain, so a production-mode QA run points the expectation at it.
+- **i18n: zero new keys** (CSS/attribute-level only).
+
+### Verification (all passed)
+- `bunx tsc --noEmit` clean; `bun run lint` clean.
+- Production build (rm -rf .next each time): clean. Main CSS chunk 173.6KB raw / **27.1KB gzip** (Geist font chunk separate). Compiled-output census: `color-scheme:light|dark`, `::selection`, `accent-color`, the full reduce block (spatial zeroing + persistent kill, verbatim), badge :is() groups, 15× padding-inline-start/end utilities, `text-align:start`, and **zero `transition-property:all`** (the phantom utility Tailwind emitted from the battery's own pin string was eliminated by splitting the needle).
+- `bun qa/battery.ts` = **354/354 ALL PASS — against the production standalone build** (`build:selfhost` copy steps + `bun run start`, `QA_SITE_ORIGIN=https://www.tabletopprime.com`). Two harness/environment lessons recorded: (a) the standalone server needs `public/` + `.next/static` copies or llms.txt/static assets 404; (b) canonical expectations must follow the R68 production origin.
+- `python3 qa-r49-sec.py` ALL PASS (CSP, rebind guards, rate limiting, deletion probe).
+- Browser E2E (agent-browser): computed `colorScheme` = light → dark on theme flip; `accentColor` = amber token; h1 `text-align: start`; document.styleSheets contains exactly the two shipped reduce rule groups; zero console errors / page errors; browser hygiene restored (storage cleared, light, landing).
+- Rate-limit note: back-to-back battery runs trip the events rate limiter (429) — the known transient; ≥75 s spacing between API-writing runs.
+
+### Unresolved issues or risks, and priority recommendations for the next phase
+- **R109 is GONE and must be re-run** (deps pruning, framer-motion→CSS, sort modernization, loaf probe): R111 deliberately did not attempt to reconstruct it from notes — that is its own round on the fresh base. Its scope lives in the session summary of the lost sandbox; a fresh R109-style audit on the R108+R111 base is the honest path.
+- Under reduce, the tw-animate opacity fades (0.15s) remain by design (guide: non-motion feedback stays); revisit only if a user reports vestibular issues with pure fades.
+- Badge `:is()` specificity stays 0,1,0 — any future per-badge override must out-specify the group (same as before the merge).
+- The R110 audit's F5 follow-up (paired icon insets `left-2`→`start-2` next to converted clearance padding) was deliberately out of audit scope; LTR rendering is identical either way.
+- Next-round candidates (priority order): ① re-run R109 (JS layer, on the new base); ② first-run onboarding checklist; ③ judge-call repositioning; ④ rebind count→updateMany; ⑤ the R105 fork decision still needs the user's Supabase `Event` row count.

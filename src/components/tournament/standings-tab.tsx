@@ -447,7 +447,7 @@ export function StandingsTab({ event, staffMode = false }: { event: ApiEventDeta
                 title={t("groups.tabCountAria", { label: key || t("groups.ungrouped"), count: view.groupStandings?.[key]?.length ?? 0 })}
               >
                 {key || t("groups.ungrouped")}
-                <span className="ml-1 text-[11px] font-normal tabular-nums opacity-70">
+                <span className="ms-1 text-[11px] font-normal tabular-nums opacity-70">
                   {view.groupStandings?.[key]?.length ?? 0}
                 </span>
               </Button>
@@ -648,7 +648,7 @@ export function StandingsTab({ event, staffMode = false }: { event: ApiEventDeta
               <Table>
                 <TableHeader className="sticky top-0 bg-card">
                   <TableRow>
-                    <TableHead className="w-14 pl-3 sm:pl-4">#</TableHead>
+                    <TableHead className="w-14 ps-3 sm:ps-4">#</TableHead>
                     <TableHead>{t("standings.colPlayer")}</TableHead>
                     <TableHead className="text-center">{t("standings.colRds")}</TableHead>
                     <TableHead className="text-center">{t("standings.colWins")}</TableHead>
@@ -671,7 +671,7 @@ export function StandingsTab({ event, staffMode = false }: { event: ApiEventDeta
                         {t("standings.colTrend")}
                       </span>
                     </TableHead>
-                    <TableHead className="text-right pr-3 sm:pr-4">{t("standings.colPoints")}</TableHead>
+                    <TableHead className="text-end pe-3 sm:pe-4">{t("standings.colPoints")}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -687,7 +687,7 @@ export function StandingsTab({ event, staffMode = false }: { event: ApiEventDeta
                         row.rank === 2 && "bg-zinc-50 dark:bg-zinc-900/50"
                       )}
                     >
-                      <TableCell className="py-3 pl-3 font-medium sm:pl-4">
+                      <TableCell className="py-3 ps-3 font-medium sm:ps-4">
                         <div className="flex items-center gap-0.5">
                           <span aria-hidden>{row.rank <= 3 ? MEDALS[row.rank - 1] : row.tied ? `T-${row.rank}` : row.rank}</span>
                           <span className="sr-only">
@@ -696,7 +696,7 @@ export function StandingsTab({ event, staffMode = false }: { event: ApiEventDeta
                           {row.tied && (
                             <button
                               type="button"
-                              className="ml-0.5 -m-1.5 flex size-9 items-center justify-center rounded text-muted-foreground/70 transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                              className="ms-0.5 -m-1.5 flex size-9 items-center justify-center rounded text-muted-foreground/70 transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                               onClick={() => setTieRank(row.rank)}
                               aria-label={t("standings.whyAria", { rank: row.rank })}
                               title={t("standings.whyAria", { rank: row.rank })}
@@ -721,7 +721,7 @@ export function StandingsTab({ event, staffMode = false }: { event: ApiEventDeta
                       <TableCell>
                         <button
                           type="button"
-                          className="flex min-h-11 items-center gap-2 rounded-lg px-1.5 py-1 -my-1 -ml-1.5 text-left transition-colors hover:bg-accent/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          className="flex min-h-11 items-center gap-2 rounded-lg px-1.5 py-1 -my-1 -ms-1.5 text-start transition-colors hover:bg-accent/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                           onClick={() => setJourneyPlayer({ id: row.playerId, name: row.name, rank: row.rank })}
                           aria-label={t("history.viewAria", { name: row.name })}
                         >
@@ -764,7 +764,7 @@ export function StandingsTab({ event, staffMode = false }: { event: ApiEventDeta
                           );
                         })()}
                       </TableCell>
-                      <TableCell className="pr-3 text-right font-semibold tabular-nums sm:pr-4">{row.points}</TableCell>
+                      <TableCell className="pe-3 text-end font-semibold tabular-nums sm:pe-4">{row.points}</TableCell>
                     </motion.tr>
                   ))}
                 </TableBody>
@@ -1024,7 +1024,7 @@ function PointsGrid({
             <tr>
               <th
                 scope="col"
-                className="sticky left-0 z-10 border-b bg-card px-3 py-2 text-left font-medium text-muted-foreground"
+                className="sticky left-0 z-10 border-b bg-card px-3 py-2 text-start font-medium text-muted-foreground"
               >
                 {t("standings.colPlayer")}
               </th>

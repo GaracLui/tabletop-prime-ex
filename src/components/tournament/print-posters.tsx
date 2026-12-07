@@ -254,7 +254,7 @@ function TablePoster({
             {event.eventCode}
           </span>
         </div>
-        <p className="text-right text-[9px] leading-tight text-zinc-400">
+        <p className="text-end text-[9px] leading-tight text-zinc-400">
           {t("print.generatedAt", { date: generatedAt })}
         </p>
       </div>
