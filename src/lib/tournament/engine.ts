@@ -481,7 +481,7 @@ export function assignBracket(seeds: BracketSeed[]): {
   tables: BracketTable[];
   byes: BracketSeed[];
 } {
-  const ordered = [...seeds].sort((a, b) => a.seed - b.seed);
+  const ordered = seeds.toSorted((a, b) => a.seed - b.seed);
   const n = ordered.length;
   if (n < 2) throw new Error("A bracket round needs at least 2 seeded players.");
   let B = 1;

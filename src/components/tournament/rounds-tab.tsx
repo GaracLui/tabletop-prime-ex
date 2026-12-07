@@ -899,7 +899,7 @@ export function RoundsTab({
           </Card>
         )}
 
-        {[...event.rounds].reverse().map((round) => (
+        {event.rounds.toReversed().map((round) => (
           <RoundCard
             key={round.id}
             round={round}

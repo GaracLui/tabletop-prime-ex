@@ -7,7 +7,6 @@
 // changes, so it never nags about the same thing twice.
 
 import { useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
 import {
   BellRing,
   ClipboardCheck,
@@ -212,17 +211,17 @@ export function CommandCenter({
         </Button>
       </div>
 
-      {/* State-aware coach */}
-      <AnimatePresence mode="wait" initial={false}>
-        {showAdvice && (
-          <motion.div
-            key={advice.id}
-            initial={{ opacity: 0, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -6 }}
-            transition={{ duration: 0.18, ease: "easeOut" }}
-            className="mt-4 rounded-lg border bg-background/60 p-4"
-          >
+      {/* State-aware coach — re-keyed on advice change; the CSS entrance
+          (motion-enter) replays on the remount. Exit is an instant unmount
+          (the AnimatePresence exit fade was the one piece CSS cannot express
+          without keeping the node mounted — acceptable per animate-
+          element-entry-exit fallback guidance). */}
+      {showAdvice && (
+        <div
+          key={advice.id}
+          className="motion-enter mt-4 rounded-lg border bg-background/60 p-4"
+          style={{ "--motion-dur": "0.18s", "--motion-dy": "6px" } as React.CSSProperties}
+        >
             <div className="flex items-start justify-between gap-3">
               <p className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                 <Compass className="size-3.5 text-primary" aria-hidden />
@@ -403,9 +402,8 @@ export function CommandCenter({
                 </p>
               )}
             </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+        </div>
+      )}
 
       {/* Waiting players always outrank the generic advice */}
       {openJudgeCalls > 0 && event.status !== "FINISHED" && (

@@ -8,7 +8,6 @@
 // Resolve is one click with undo (reopen); dismiss is destructive and confirmed.
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { motion } from "framer-motion";
 import {
   BadgeCheck,
   BellOff,
@@ -601,16 +600,18 @@ function OpenCallCard({
   const urgentWait = Date.now() - new Date(call.createdAt).getTime() >= urgentMs;
 
   return (
-    <motion.li
-      initial={{ opacity: 0, x: -8 }}
-      animate={{ opacity: 1, x: 0 }}
-      transition={{ duration: 0.25, delay: Math.min(idx * 0.05, 0.3) }}
+    <li
       className={cn(
-        "rounded-xl border p-3.5 transition-colors",
+        "motion-enter-side rounded-xl border p-3.5 transition-colors",
         mine
           ? "border-primary/50 bg-primary/5 dark:bg-primary/10"
           : "border-amber-300/70 bg-amber-50/60 dark:border-amber-800/70 dark:bg-amber-950/20"
       )}
+      style={{
+        "--motion-dur": "0.25s",
+        "--motion-dx": "-8px",
+        animationDelay: `${Math.min(idx * 50, 300)}ms`,
+      } as React.CSSProperties}
     >
       <div className="flex items-center gap-3">
         <span
@@ -738,7 +739,7 @@ function OpenCallCard({
         <ChevronDown className={cn("size-3.5 transition-transform", threadOpen && "rotate-180")} aria-hidden />
       </button>
       {threadOpen && <NotesThread callId={call.id} author={whoAmI} />}
-    </motion.li>
+    </li>
   );
 }
 

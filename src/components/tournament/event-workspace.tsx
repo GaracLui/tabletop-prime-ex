@@ -5,7 +5,6 @@
 // loading skeleton, error+retry, and honest empty states (audit U1/U9 fixes).
 
 import { useCallback, useEffect, useState } from "react";
-import { motion } from "framer-motion";
 import {
   ArrowLeft,
   BadgeCheck,
@@ -214,11 +213,9 @@ export function EventWorkspace({
   );
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 8 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.3, ease: "easeOut" }}
-      className="space-y-6"
+    <div
+      className="motion-enter space-y-6"
+      style={{ "--motion-dur": "0.3s", "--motion-dy": "8px" } as React.CSSProperties}
     >
       {/* Workspace header */}
       <section className="scroll-mt-4 overflow-hidden rounded-xl border bg-card">
@@ -435,12 +432,10 @@ export function EventWorkspace({
           on every browser and openly deletable — offer the adoption flow once,
           right where the organizer works. Staff devices don't claim. */}
       {authority === "organizer" && !event.claimed && (
-        <motion.div
-          initial={{ opacity: 0, y: -4 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.25, ease: "easeOut" }}
+        <div
+          className="motion-enter flex flex-col gap-3 rounded-xl border border-amber-300 bg-amber-50 p-4 sm:flex-row sm:items-center dark:border-amber-800 dark:bg-amber-950/40"
           role="status"
-          className="flex flex-col gap-3 rounded-xl border border-amber-300 bg-amber-50 p-4 sm:flex-row sm:items-center dark:border-amber-800 dark:bg-amber-950/40"
+          style={{ "--motion-dur": "0.25s", "--motion-dy": "-4px" } as React.CSSProperties}
         >
           <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-amber-100 text-amber-900 dark:bg-amber-900 dark:text-amber-100">
             <ShieldCheck className="size-5" aria-hidden />
@@ -458,7 +453,7 @@ export function EventWorkspace({
             {claim.isPending ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <ShieldCheck className="size-4" aria-hidden />}
             {t("workspace.claimAction")}
           </Button>
-        </motion.div>
+        </div>
       )}
 
       {/* R104 — recovery-key save ritual (opens right after a successful
@@ -552,6 +547,6 @@ export function EventWorkspace({
           <JudgeCallsTab event={event} authority={authority === "staff" ? "staff" : "organizer"} identity={identity} />
         </TabsContent>
       </Tabs>
-    </motion.div>
+    </div>
   );
 }

@@ -105,7 +105,7 @@ export function ScoringTab({
 }) {
   const { t } = useI18n();
   const roundsWithTables = useMemo(
-    () => [...event.rounds].reverse().filter((r) => r.pairings.some((p) => p.tableNumber !== 0)),
+    () => event.rounds.toReversed().filter((r) => r.pairings.some((p) => p.tableNumber !== 0)),
     [event.rounds]
   );
   const [roundNumber, setRoundNumber] = useState<number | undefined>(undefined);

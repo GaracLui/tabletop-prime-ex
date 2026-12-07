@@ -5,7 +5,6 @@ import "./globals.css";
 import { ThemeProvider } from "next-themes";
 import { Toaster } from "@/components/ui/sonner";
 import { QueryProvider } from "@/components/tournament/query-provider";
-import { AppMotionConfig } from "@/components/tournament/motion-config";
 import { I18nProvider } from "@/lib/i18n";
 import { messages, type Lang } from "@/lib/i18n/messages";
 import { siteUrl } from "@/lib/site-url";
@@ -270,13 +269,11 @@ export default async function RootLayout({
           nonce={nonce}
         >
           <QueryProvider>
-            <AppMotionConfig>
-              <I18nProvider serverLang={lang}>
-                <TierModeProvider mode={tierMode}>
-                  <FeedbackGateProvider enabled={feedbackEnabled}>{children}</FeedbackGateProvider>
-                </TierModeProvider>
-              </I18nProvider>
-            </AppMotionConfig>
+            <I18nProvider serverLang={lang}>
+              <TierModeProvider mode={tierMode}>
+                <FeedbackGateProvider enabled={feedbackEnabled}>{children}</FeedbackGateProvider>
+              </TierModeProvider>
+            </I18nProvider>
           </QueryProvider>
           <Toaster position="top-center" richColors closeButton />
         </ThemeProvider>

@@ -5,7 +5,6 @@
 // active-players-only scope option.
 
 import { Camera, Columns3, Download, EyeOff, FileDown, History, Info, LayoutGrid, Loader2, Printer, Sigma, Sparkles, TrendingUp, Trophy, Undo2, Users } from "lucide-react";
-import { motion } from "framer-motion";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -676,16 +675,18 @@ export function StandingsTab({ event, staffMode = false }: { event: ApiEventDeta
                 </TableHeader>
                 <TableBody>
                   {viewRows.map((row, idx) => (
-                    <motion.tr
+                    <tr
                       key={row.playerId}
-                      initial={{ opacity: 0, y: 4 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ duration: 0.2, delay: Math.min(idx * 0.03, 0.3) }}
                       className={cn(
-                        "border-b transition-colors last:border-0 hover:bg-muted/40",
+                        "motion-enter border-b transition-colors last:border-0 hover:bg-muted/40",
                         row.rank === 1 && "bg-amber-50/70 dark:bg-amber-950/30",
                         row.rank === 2 && "bg-zinc-50 dark:bg-zinc-900/50"
                       )}
+                      style={{
+                        "--motion-dur": "0.2s",
+                        "--motion-dy": "4px",
+                        animationDelay: `${Math.min(idx * 30, 300)}ms`,
+                      } as React.CSSProperties}
                     >
                       <TableCell className="py-3 ps-3 font-medium sm:ps-4">
                         <div className="flex items-center gap-0.5">
@@ -765,7 +766,7 @@ export function StandingsTab({ event, staffMode = false }: { event: ApiEventDeta
                         })()}
                       </TableCell>
                       <TableCell className="pe-3 text-end font-semibold tabular-nums sm:pe-4">{row.points}</TableCell>
-                    </motion.tr>
+                    </tr>
                   ))}
                 </TableBody>
               </Table>
@@ -822,19 +823,17 @@ function Podium({
       {ordered.map((row, i) => {
         const place = row.rank;
         return (
-          <motion.div
+          <div
             key={row.playerId}
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.3, delay: i * 0.08 }}
             className={cn(
-              "flex flex-col items-center gap-1.5 rounded-xl border bg-gradient-to-b p-3 text-center sm:p-4",
+              "motion-enter flex flex-col items-center gap-1.5 rounded-xl border bg-gradient-to-b p-3 text-center sm:p-4",
               place === 1
                 ? "from-amber-100 to-card dark:from-amber-950/40 dark:to-card border-amber-300 dark:border-amber-800"
                 : place === 2
                   ? "from-zinc-100 to-card dark:from-zinc-900 dark:to-card"
                   : "from-orange-50 to-card dark:from-orange-950/30 dark:to-card"
             )}
+            style={{ "--motion-dur": "0.3s", "--motion-dy": "10px", animationDelay: `${i * 80}ms` } as React.CSSProperties}
           >
             <span className="text-2xl" aria-hidden>
               {MEDALS[place - 1]}
@@ -876,7 +875,7 @@ function Podium({
                 );
               })()}
             </div>
-          </motion.div>
+          </div>
         );
       })}
     </div>
@@ -939,16 +938,16 @@ function TrendSpark({
         </linearGradient>
       </defs>
       <path d={area} fill={`url(#${gradientId})`} stroke="none" />
-      <motion.polyline
+      <polyline
+        className="motion-draw"
         points={line}
         fill="none"
         stroke="currentColor"
         strokeWidth={1.5}
         strokeLinecap="round"
         strokeLinejoin="round"
-        initial={{ pathLength: 0, opacity: 0.35 }}
-        animate={{ pathLength: 1, opacity: 1 }}
-        transition={{ duration: 0.7, ease: "easeOut" }}
+        pathLength={1}
+        style={{ "--motion-dur": "0.7s" } as React.CSSProperties}
       />
       {coords.map((c, i) => (
         <g key={series[i].round}>

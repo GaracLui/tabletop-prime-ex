@@ -6,7 +6,6 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { motion } from "framer-motion";
 import {
   ArrowRight,
   BookOpen,
@@ -214,8 +213,8 @@ export function LandingView({ onOpenEvent }: { onOpenEvent: (id: string) => void
         e.eventCode.toLowerCase().includes(q)
       );
     });
-    if (sort === "name") return [...list].sort((a, b) => a.name.localeCompare(b.name));
-    if (sort === "players") return [...list].sort((a, b) => b.playerCount - a.playerCount);
+    if (sort === "name") return list.toSorted((a, b) => a.name.localeCompare(b.name));
+    if (sort === "players") return list.toSorted((a, b) => b.playerCount - a.playerCount);
     // "newest" keeps the API's createdAt-desc order.
     return list;
   }, [events, query, statusFilter, sort]);
@@ -325,11 +324,9 @@ export function LandingView({ onOpenEvent }: { onOpenEvent: (id: string) => void
   return (
     <div className="relative space-y-10">
       <div className="hero-dots pointer-events-none absolute inset-x-0 -top-6 h-72" aria-hidden />
-      <motion.section
-        initial={{ opacity: 0, y: 12 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.35, ease: "easeOut" }}
-        className="relative space-y-5 pt-2"
+      <section
+        className="motion-enter relative space-y-5 pt-2"
+        style={{ "--motion-dur": "0.35s", "--motion-dy": "12px" } as React.CSSProperties}
       >
         <div className="inline-flex items-center gap-2 rounded-full border bg-secondary px-3 py-1 text-xs font-medium text-secondary-foreground">
           <Sparkles className="size-3.5 text-primary" aria-hidden />
@@ -480,7 +477,7 @@ export function LandingView({ onOpenEvent }: { onOpenEvent: (id: string) => void
               event concept; the same row is reused in event settings. */}
           <RecoveryEntryRow testIdPrefix="landing" />
         </div>
-      </motion.section>
+      </section>
 
       {/* Stats strip */}
       <section aria-label={t("landing.statsAria")} className="grid grid-cols-2 gap-3 sm:grid-cols-4">

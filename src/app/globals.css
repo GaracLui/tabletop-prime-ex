@@ -214,6 +214,72 @@
   }
 }
 
+/* ---- R109 re-run: JS animation-library entrances → CSS keyframe animations ----
+   The JS layer now declares no animation library; these utilities reproduce
+   the exact framer entrance semantics (motion.md: animate opacity + translate
+   only, one-shot, final state preserved — fill-mode: backwards also covers the
+   stagger delay, so list items start hidden and fade in sequence).
+   Parameters per call site via custom properties:
+     --motion-dur  duration (default 0.3s)
+     --motion-dy   vertical offset for .motion-enter (default 8px)
+     --motion-dx   horizontal offset for .motion-enter-side (default -8px)
+   Stagger via inline `animationDelay` (inline wins, no cascade surprises).
+   Under reduce the same classes swap to the opacity-only keyframe — the same
+   semantics framer's reducedMotion="user" provided (spatial movement off,
+   perceivable opacity fade stays). */
+@keyframes r109-fade-up {
+  from {
+    opacity: 0;
+    translate: 0 var(--motion-dy, 8px);
+  }
+}
+@keyframes r109-fade-side {
+  from {
+    opacity: 0;
+    translate: var(--motion-dx, -8px) 0;
+  }
+}
+@keyframes r109-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes r109-pulse {
+  from {
+    opacity: 0.3;
+  }
+}
+@keyframes r109-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+@layer utilities {
+  .motion-enter,
+  .motion-enter-side {
+    animation-duration: var(--motion-dur, 0.3s);
+    animation-timing-function: ease-out;
+    animation-fill-mode: backwards;
+  }
+  .motion-enter {
+    animation-name: r109-fade-up;
+  }
+  .motion-enter-side {
+    animation-name: r109-fade-side;
+  }
+  .motion-pulse {
+    animation: r109-pulse var(--motion-dur, 0.5s) ease-out backwards;
+  }
+  /* SVG stroke draw-on (pathLength="1" set on the element): dashoffset animates
+     1 → 0, i.e. the line draws itself; natural state (no animation) = fully
+     drawn, so the final state survives reduce with zero extra rules. */
+  .motion-draw {
+    stroke-dasharray: 1;
+    animation: r109-draw var(--motion-dur, 0.7s) ease-out backwards;
+  }
+}
+
 /* ---- WCAG 2.3.3 / vestibular safety — reworked in R111 per the motion guide ----
    The R57 global kill switch (every animation and transition zeroed on *) also
    zeroed ~87 non-motion transitions — hover/focus color feedback died for
@@ -232,9 +298,9 @@
      ~94 utility sites): enabled again — the whole point of the rework.
    • Scroll motion: no CSS scroll-behavior exists; the three JS scrollIntoView
      sites read the preference themselves (behavior "auto" under reduce).
-   • Framer Motion gets the same signal via <MotionConfig reducedMotion="user">
-     in the layout — transforms/layout animations become instant while
-     opacity fades stay. */
+   • Entrances from the R109 re-run (JS animation library removed): .motion-enter /
+     .motion-enter-side swap to the opacity-only keyframe; .motion-draw is
+     skipped. Same visible result framer's reducedMotion="user" produced. */
 @media (prefers-reduced-motion: reduce) {
   .animate-in,
   .animate-out {
@@ -255,6 +321,17 @@
   .animate-accordion-up,
   .animate-collapsible-down,
   .animate-collapsible-up {
+    animation: none;
+  }
+  /* R109 re-run: the framer-replacement entrances lose their spatial offset;
+     the opacity fade stays (parameter-adjustment strategy, guide §Respect
+     reduced motion). The stroke draw is spatial — it is skipped entirely and
+     the polyline renders fully drawn (final state preserved). */
+  .motion-enter,
+  .motion-enter-side {
+    animation-name: r109-fade-in;
+  }
+  .motion-draw {
     animation: none;
   }
 }

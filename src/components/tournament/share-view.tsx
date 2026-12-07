@@ -6,7 +6,6 @@
 // 404 for unknown codes, judge calls only for seated tables of running events.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
 import { pingUsage } from "@/lib/usage-client";
 import {
   BellRing,
@@ -837,24 +836,23 @@ export function ShareView({
             </p>
           )}
 
-          <AnimatePresence mode="wait" initial={false}>
-            <motion.div
-              key={
-                tvOn && currentSlide
-                  ? currentSlide.key
-                  : focusTable
-                    ? `focus-t${focusTable.tableNumber}`
-                    : `focus-bye-${focusBye?.player ?? "none"}`
-              }
-              data-slide={tvOn && currentSlide ? currentSlide.key : "focus"}
-              initial={{ opacity: 0, y: 14 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -10 }}
-              transition={{ duration: 0.32, ease: "easeOut" }}
-            >
-              {tvOn && currentSlide ? slideContent : focusContent}
-            </motion.div>
-          </AnimatePresence>
+          {/* Slide swap — re-keyed per slide/focus; the CSS entrance replays
+              on the remount (the old AnimatePresence exit fade becomes an
+              instant unmount, per the entry/exit guide's fallback stance). */}
+          <div
+            key={
+              tvOn && currentSlide
+                ? currentSlide.key
+                : focusTable
+                  ? `focus-t${focusTable.tableNumber}`
+                  : `focus-bye-${focusBye?.player ?? "none"}`
+            }
+            data-slide={tvOn && currentSlide ? currentSlide.key : "focus"}
+            className="motion-enter"
+            style={{ "--motion-dur": "0.32s", "--motion-dy": "14px" } as React.CSSProperties}
+          >
+            {tvOn && currentSlide ? slideContent : focusContent}
+          </div>
 
           {/* Floating control strip — auto-hides after 4.5s of calm so the
               broadcast stays chrome-free, wakes on any pointer/key activity.
@@ -1564,13 +1562,10 @@ function VenueStandings({ data, tv = false, embed = false }: { data: ShareViewRe
                 ].map((row, i) => {
                   const place = row.rank;
                   return (
-                    <motion.div
+                    <div
                       key={row.playerId}
-                      initial={{ opacity: 0, y: 10 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ duration: 0.3, delay: i * 0.08 }}
                       className={cn(
-                        "flex flex-col items-center gap-1 rounded-xl border bg-gradient-to-b text-center",
+                        "motion-enter flex flex-col items-center gap-1 rounded-xl border bg-gradient-to-b text-center",
                         tv ? "p-4" : "p-3",
                         place === 1
                           ? "from-amber-100 to-card border-amber-300 dark:from-amber-950/40 dark:to-card dark:border-amber-800"
@@ -1578,6 +1573,11 @@ function VenueStandings({ data, tv = false, embed = false }: { data: ShareViewRe
                             ? "from-zinc-100 to-card dark:from-zinc-900 dark:to-card"
                             : "from-orange-50 to-card dark:from-orange-950/30 dark:to-card"
                       )}
+                      style={{
+                        "--motion-dur": "0.3s",
+                        "--motion-dy": "10px",
+                        animationDelay: `${i * 80}ms`,
+                      } as React.CSSProperties}
                     >
                       <span className={tv ? "text-3xl" : "text-2xl"} aria-hidden>{MEDALS[place - 1]}</span>
                       <span className="sr-only">{t("standings.place", { n: place })}</span>
@@ -1589,7 +1589,7 @@ function VenueStandings({ data, tv = false, embed = false }: { data: ShareViewRe
                         </p>
                       )}
                       <p className={cn("tabular-nums", tv ? "text-sm" : "text-xs", "text-muted-foreground")}>{row.points} pts</p>
-                    </motion.div>
+                    </div>
                   );
                 })}
               </div>
@@ -1904,15 +1904,13 @@ function RecentResults({
             </span>
             {dataUpdatedAt > 0 && (
               // Re-keyed on every successful fetch → the entrance replay is the pulse.
-              <motion.span
+              <span
                 key={dataUpdatedAt}
-                initial={{ opacity: 0.3 }}
-                animate={{ opacity: 1 }}
-                transition={{ duration: 0.5 }}
-                className="tabular-nums"
+                className="motion-pulse tabular-nums"
+                style={{ "--motion-dur": "0.5s" } as React.CSSProperties}
               >
                 · {t("venue.results.updatedAgo", { time: formatAge(now - dataUpdatedAt) })}
-              </motion.span>
+              </span>
             )}
           </span>
         </div>
@@ -1963,18 +1961,19 @@ function RecentResults({
             const isFresh = freshKeys.has(rowKey);
             const age = r.at ? formatAge(now - Date.parse(r.at)) : null;
             return (
-              <motion.li
+              <li
                 key={rowKey}
-                layout
-                initial={{ opacity: 0, x: -8 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ duration: 0.25, delay: i * 0.06, layout: { duration: 0.35, ease: "easeOut" } }}
                 className={cn(
-                  "flex items-center gap-2.5 rounded-lg border bg-card px-3 transition-colors duration-700",
+                  "motion-enter-side flex items-center gap-2.5 rounded-lg border bg-card px-3 transition-colors duration-700",
                   tv ? "py-3 text-base" : "py-2 text-sm",
                   isFresh &&
                     "border-amber-400/80 bg-amber-50 ring-1 ring-amber-300/70 dark:border-amber-700 dark:bg-amber-950/40 dark:ring-amber-800/60"
                 )}
+                style={{
+                  "--motion-dur": "0.25s",
+                  "--motion-dx": "-8px",
+                  animationDelay: `${i * 60}ms`,
+                } as React.CSSProperties}
               >
                 <span
                   className="shrink-0 rounded-md bg-muted px-2 py-1 font-mono text-xs tabular-nums text-muted-foreground"
@@ -2016,7 +2015,7 @@ function RecentResults({
                 >
                   {r.points} pts
                 </span>
-              </motion.li>
+              </li>
             );
           })}
         </ol>
@@ -2107,11 +2106,9 @@ function SelfCheckInCard({ data }: { data: ShareViewResponse }) {
             aria-valuemax={100}
             aria-label={t("venue.checkin.progress", { done: checkedCount, total: active.length })}
           >
-            <motion.div
-              className="h-full rounded-full bg-emerald-600"
-              initial={{ width: 0 }}
-              animate={{ width: `${pct}%` }}
-              transition={{ duration: 0.4 }}
+            <div
+              className="h-full w-full origin-left rounded-full bg-emerald-600 transition-transform duration-400 ease-out"
+              style={{ transform: `scaleX(${pct / 100})` }}
             />
           </div>
 
@@ -2459,13 +2456,10 @@ function VenueTables({
             )}
             <ul className="grid gap-3 sm:grid-cols-2">
             {data.tables.map((table, idx) => (
-              <motion.li
+              <li
                 key={table.tableNumber}
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.25, delay: Math.min(idx * 0.05, 0.4) }}
                 className={cn(
-                  "rounded-xl border bg-card",
+                  "motion-enter rounded-xl border bg-card",
                   tv ? "p-4" : "p-3.5",
                   highlightTable === table.tableNumber &&
                     "border-primary/50 ring-2 ring-primary",
@@ -2473,6 +2467,11 @@ function VenueTables({
                     highlightTable !== table.tableNumber &&
                     "border-primary/50 ring-2 ring-primary"
                 )}
+                style={{
+                  "--motion-dur": "0.25s",
+                  "--motion-dy": "8px",
+                  animationDelay: `${Math.min(idx * 50, 400)}ms`,
+                } as React.CSSProperties}
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-2 whitespace-nowrap font-semibold">
@@ -2534,7 +2533,7 @@ function VenueTables({
                   <BellRing className="size-4" aria-hidden />
                   {t("venue.callJudge")}
                 </Button>
-              </motion.li>
+              </li>
             ))}
             </ul>
           </>
@@ -2556,12 +2555,10 @@ function VenueBonusRounds({ rounds }: { rounds: ShareViewResponse["bonusRounds"]
       </h2>
       <div className="grid gap-3 sm:grid-cols-2">
         {rounds.map((br) => (
-          <motion.div
+          <div
             key={br.round}
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.25 }}
-            className="rounded-xl border border-amber-300 bg-gradient-to-b from-amber-50/70 to-card p-3.5 dark:border-amber-800 dark:from-amber-950/25 dark:to-card"
+            className="motion-enter rounded-xl border border-amber-300 bg-gradient-to-b from-amber-50/70 to-card p-3.5 dark:border-amber-800 dark:from-amber-950/25 dark:to-card"
+            style={{ "--motion-dur": "0.25s", "--motion-dy": "8px" } as React.CSSProperties}
           >
             <div className="flex items-center justify-between gap-2">
               <span className="flex min-w-0 items-center gap-2 font-semibold">
@@ -2630,7 +2627,7 @@ function VenueBonusRounds({ rounds }: { rounds: ShareViewResponse["bonusRounds"]
                 </li>
               ))}
             </ul>
-          </motion.div>
+          </div>
         ))}
       </div>
     </section>

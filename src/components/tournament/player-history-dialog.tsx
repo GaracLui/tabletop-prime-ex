@@ -11,7 +11,6 @@
 // visual language for organizers and visitors alike.
 
 import { useMemo } from "react";
-import { motion } from "framer-motion";
 import { EyeOff, Medal, Sparkles, Trophy } from "lucide-react";
 
 import {
@@ -118,12 +117,14 @@ export function JourneyTimeline({ history, name }: { history: PlayerHistoryRound
         aria-hidden
       />
       {history.map((r, idx) => (
-        <motion.li
+        <li
           key={`${r.roundNumber}-${r.tableNumber}`}
-          initial={{ opacity: 0, x: -6 }}
-          animate={{ opacity: 1, x: 0 }}
-          transition={{ duration: 0.2, delay: Math.min(idx * 0.04, 0.3) }}
-          className="relative flex gap-3"
+          className="motion-enter-side relative flex gap-3"
+          style={{
+            "--motion-dur": "0.2s",
+            "--motion-dx": "-6px",
+            animationDelay: `${Math.min(idx * 40, 300)}ms`,
+          } as React.CSSProperties}
         >
           {/* Round node */}
           <span
@@ -235,7 +236,7 @@ export function JourneyTimeline({ history, name }: { history: PlayerHistoryRound
               </div>
             ) : null}
           </div>
-        </motion.li>
+        </li>
       ))}
     </ol>
   );

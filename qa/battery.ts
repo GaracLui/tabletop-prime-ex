@@ -8,7 +8,7 @@
 // Usage: `bun qa/battery.ts` (BASE defaults to http://localhost:3000).
 // Cleans up every event it creates; the user's real events are untouched.
 
-import { readFileSync, readdirSync } from "node:fs";
+import { readFileSync, readdirSync, existsSync } from "node:fs";
 import { join } from "node:path";
 
 import { CLIENT_METRICS } from "../src/lib/usage";
@@ -2154,6 +2154,112 @@ async function main() {
     check(
       "r111: ::selection + accent-color take the brand tokens",
       css.includes("::selection") && css.includes("accent-color: var(--primary)")
+    );
+  }
+
+  // ---------- R109 re-run: JS layer (framer→CSS, dep/wrapper pruning, sort modernization, LoAF probe) ----------
+  {
+    const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
+    const pkg = JSON.parse(read("package.json"));
+    const deps = Object.keys(pkg.dependencies);
+    const css = read("src/app/globals.css");
+    const share = read("src/components/tournament/share-view.tsx");
+    const standings = read("src/components/tournament/standings-tab.tsx");
+    const layout = read("src/app/layout.tsx");
+    // ① no animation library and no AppMotionConfig indirection anywhere
+    check(
+      "r109: framer-motion is imported nowhere in src (entrances are CSS keyframes now)",
+      !listSrcFiles(join(ROOT, "src")).some((f) => readFileSync(f, "utf8").includes("framer-motion"))
+    );
+    check(
+      "r109: MotionConfig provider deleted from the layout",
+      !layout.includes("AppMotionConfig") && !layout.includes("motion-config")
+    );
+    // ② reduce semantics survive the removal: the CSS side carries what
+    // reducedMotion="user" used to do — spatial offsets off, opacity fade stays
+    check(
+      "r109: framer-replacement entrance utilities declared once with parameter hooks",
+      css.includes("@keyframes r109-fade-up") &&
+        css.includes("@keyframes r109-fade-side") &&
+        css.includes(".motion-enter") &&
+        css.includes("animation-fill-mode: backwards") &&
+        (css.match(/\.motion-enter \{/g) ?? []).length === 1
+    );
+    check(
+      "r109: under reduce the entrances collapse to the opacity-only keyframe",
+      /@media \(prefers-reduced-motion: reduce\)[\s\S]*\.motion-enter,\s*\n\s*\.motion-enter-side \{\s*\n\s*animation-name: r109-fade-in;/.test(css)
+    );
+    check(
+      "r109: SVG stroke draw honors reduce (final state = fully drawn)",
+      css.includes(".motion-draw") &&
+        /@media \(prefers-reduced-motion: reduce\)[\s\S]*\.motion-draw \{\s*\n\s*animation: none;/.test(css)
+    );
+    check(
+      "r109: entrance sites migrated (share-view TV slide, standings rows, check-in bar)",
+      share.includes("motion-enter") &&
+        standings.includes("motion-enter") &&
+        !share.includes("animate={{") &&
+        !share.includes("initial={{ opacity")
+    );
+    // ③ the pruned dependencies stay pruned (15 zero-import + 19 orphan-owned + framer)
+    const pruned = [
+      "framer-motion",
+      "@dnd-kit/core", "@dnd-kit/sortable", "@dnd-kit/utilities", "@hookform/resolvers",
+      "@mdxeditor/editor", "@reactuses/core", "@tanstack/react-table", "date-fns",
+      "react-markdown", "react-syntax-highlighter", "sharp", "tailwindcss-animate",
+      "uuid", "zustand",
+      "@radix-ui/react-aspect-ratio", "@radix-ui/react-avatar", "@radix-ui/react-collapsible",
+      "@radix-ui/react-context-menu", "@radix-ui/react-hover-card", "@radix-ui/react-menubar",
+      "@radix-ui/react-navigation-menu", "@radix-ui/react-scroll-area", "@radix-ui/react-slider",
+      "@radix-ui/react-toast", "@radix-ui/react-toggle", "@radix-ui/react-toggle-group",
+      "embla-carousel-react", "input-otp", "react-day-picker", "react-hook-form",
+      "react-resizable-panels", "recharts", "vaul",
+    ];
+    check(
+      "r109: all 34 pruned dependencies stay out of package.json",
+      pruned.every((d) => !(d in pkg.dependencies)) && deps.length <= 40
+    );
+    // ④ the unreachable wrappers stay deleted
+    const orphans = [
+      "src/components/ui/sidebar.tsx",
+      "src/components/ui/toast.tsx",
+      "src/components/ui/form.tsx",
+      "src/components/ui/sheet.tsx",
+      "src/components/tournament/legal-dialog.tsx",
+      "src/hooks/use-toast.ts",
+      "tailwind.config.ts",
+    ];
+    check(
+      "r109: dead wrappers + dead TW3 config remain deleted",
+      orphans.every((p) => !existsSync(join(ROOT, p)))
+    );
+    // ⑤ sort modernization per the js guide: arrays get toSorted/toReversed;
+    // Map/Set iterator receivers keep spread + in-place sort (guide: converting
+    // first and chaining the mutating method — toSorted there adds a copy)
+    check(
+      "r109: array receivers use the non-mutating copies",
+      read("src/lib/tournament/scoring.ts").includes("group.toSorted(") &&
+        read("src/lib/tournament/engine.ts").includes("seeds.toSorted(") &&
+        read("src/components/tournament/landing-view.tsx").includes("list.toSorted(")
+    );
+    check(
+      "r109: reverse-for-render sites use toReversed",
+      read("src/components/tournament/scoring-tab.tsx").includes("event.rounds.toReversed()") &&
+        read("src/components/tournament/rounds-tab.tsx").includes("event.rounds.toReversed()")
+    );
+    check(
+      "r109: iterator receivers keep the spread + in-place sort (no redundant toSorted copies)",
+      read("src/components/tournament/judge-calls-tab.tsx").includes("[...byName.entries()].sort(") &&
+        read("src/app/api/usage/route.ts").includes("[...byDay.values()].sort(")
+    );
+    // ⑥ lab-only LoAF probe exists (identify-heavy-scripts guide recipe)
+    const probe = read("scripts/loaf-probe.ts");
+    check(
+      "r109: LoAF probe present, buffered, grouped by sourceURL, lab-only",
+      probe.includes("long-animation-frame") &&
+        probe.includes("buffered: true") &&
+        probe.includes("totalDuration") &&
+        !listSrcFiles(join(ROOT, "src")).some((f) => readFileSync(f, "utf8").includes("loaf-probe"))
     );
   }
 

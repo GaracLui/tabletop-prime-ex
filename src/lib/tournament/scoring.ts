@@ -478,7 +478,7 @@ export function computeStandings(
   rows.sort((a, b) => b.points - a.points);
 
   const splitBy = (group: Acc[], tb: Tiebreaker): Acc[][] => {
-    const sorted = [...group].sort((a, b) => cmpTiebreaker(a, b, tb));
+    const sorted = group.toSorted((a, b) => cmpTiebreaker(a, b, tb));
     const out: Acc[][] = [[sorted[0]]];
     for (let i = 1; i < sorted.length; i++) {
       if (cmpTiebreaker(sorted[i - 1], sorted[i], tb) === 0) out[out.length - 1].push(sorted[i]);
