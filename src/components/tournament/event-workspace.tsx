@@ -58,6 +58,7 @@ import { ShareDialog } from "@/components/tournament/share-dialog";
 import { EventSettingsDialog } from "@/components/tournament/event-settings-dialog";
 import { OrganizerAccessDialog, OrganizerLockScreen } from "@/components/tournament/organizer-access";
 import { useEvent, useEventActions, useJudgeCalls, useClaimEvent, useStaffIdentity } from "@/hooks/use-tournament";
+import { useEventLive } from "@/hooks/use-event-stream";
 import { useDocumentTitle } from "@/hooks/use-document-title";
 import { useI18n } from "@/lib/i18n";
 import {
@@ -70,12 +71,30 @@ import {
   type StaffIdentity,
 } from "@/lib/tournament/client";
 
+// ARCH-003 — the workspace tab lives in the URL (page.tsx hash route
+// #/event/<id>?tab=<name>) so standings/judge calls deep-link, reload and
+// survive a screen share. This list is the source of truth for both sides.
+const WORKSPACE_TABS = ["rounds", "scoring", "standings", "players", "judges"] as const;
+type WorkspaceTab = (typeof WORKSPACE_TABS)[number];
+
+function asWorkspaceTab(value: string | null | undefined): WorkspaceTab | null {
+  return (WORKSPACE_TABS as readonly string[]).includes(value ?? "") ? (value as WorkspaceTab) : null;
+}
+
 export function EventWorkspace({
   eventId,
   onBack,
+  initialTab,
+  onTabChange,
 }: {
   eventId: string;
   onBack: () => void;
+  /** URL-derived tab (ARCH-003): pre-selects the view on deep links and
+   * follows browser back/forward when the hash changes underneath us. */
+  initialTab?: string | null;
+  /** Called on every tab switch so the page can mirror it into the URL
+   * (history-replace — deep-linkable without spamming the back stack). */
+  onTabChange?: (tab: WorkspaceTab) => void;
 }) {
   const { t } = useI18n();
   const { data: event, isLoading, isError, error, refetch, isRefetching } = useEvent(eventId);
@@ -90,15 +109,43 @@ export function EventWorkspace({
   const claim = useClaimEvent(eventId, { onClaimed: () => setRecoveryRitualOpen(true) });
   const { data: judgeData } = useJudgeCalls(eventId);
   const openJudgeCalls = judgeData?.counts.open ?? 0;
-  const [tab, setTab] = useState("rounds");
+  // ARCH-002 — one SSE subscription per open workspace: pushes invalidate the
+  // React Query cache instantly; the 30 s polling fallback above stays as the
+  // safety net for environments where the stream is unavailable.
+  useEventLive(eventId);
+  const [tab, setTab] = useState<WorkspaceTab>(() => asWorkspaceTab(initialTab) ?? "rounds");
+  // ARCH-003 — every tab switch (tabs bar, command palette, score-table
+  // shortcut) mirrors into the URL via the page's replaceState handler.
+  const changeTab = useCallback(
+    (next: string) => {
+      const valid = asWorkspaceTab(next);
+      if (!valid) return;
+      setTab(valid);
+      onTabChange?.(valid);
+    },
+    [onTabChange]
+  );
+  // Browser back/forward (or a shared deep link opened in-place) changes the
+  // hash underneath the workspace — follow it honestly. React's documented
+  // "adjust state when a prop changes" pattern: the setState-during-render
+  // is guarded by the previous-value check, so there is no cascade.
+  const [prevUrlTab, setPrevUrlTab] = useState<string | null | undefined>(initialTab);
+  if (initialTab !== prevUrlTab) {
+    setPrevUrlTab(initialTab);
+    const next = asWorkspaceTab(initialTab);
+    if (next) setTab(next);
+  }
   const [focusedPairingId, setFocusedPairingId] = useState<string | undefined>(undefined);
   // ⌘K palette deep link: navigate to Players and auto-open this player's
   // journey dialog. Cleared by the tab once consumed so it stays one-shot.
   const [focusPlayerId, setFocusPlayerId] = useState<string | null>(null);
-  const handleFocusPlayer = useCallback((playerId: string) => {
-    setTab("players");
-    setFocusPlayerId(playerId);
-  }, []);
+  const handleFocusPlayer = useCallback(
+    (playerId: string) => {
+      changeTab("players");
+      setFocusPlayerId(playerId);
+    },
+    [changeTab]
+  );
   // Two credentials, one workspace: the organizer passcode (full control)
   // and a signed-in staff account (judge-queue authority + attribution).
   // Both live in sessionStorage only.
@@ -233,7 +280,7 @@ export function EventWorkspace({
                   <CommandPalette
                     event={event}
                     authority={authority}
-                    onNavigate={setTab}
+                    onNavigate={changeTab}
                     onSetStatus={(s) => actions.setStatus.mutate(s)}
                     statusPending={actions.setStatus.isPending}
                     onQuickPair={() => actions.generateRound.mutate({ format: "SWISS" })}
@@ -465,7 +512,7 @@ export function EventWorkspace({
         event={event}
         unresolvedCount={unresolvedCount}
         openJudgeCalls={openJudgeCalls}
-        onNavigate={setTab}
+        onNavigate={changeTab}
         onSetStatus={(s) => actions.setStatus.mutate(s)}
         statusPending={actions.setStatus.isPending}
         onQuickPair={() => actions.generateRound.mutate({ format: "SWISS" })}
@@ -475,7 +522,7 @@ export function EventWorkspace({
       />
 
       {/* Tabs */}
-      <Tabs value={tab} onValueChange={setTab}>
+      <Tabs value={tab} onValueChange={changeTab}>
         <TabsList className="h-11 w-full justify-start overflow-x-auto scroll-slim sm:w-auto">
           <TabsTrigger value="rounds" className="min-h-11 gap-1.5 px-3 sm:px-4">
             <ListOrdered className="size-4" aria-hidden />
@@ -520,7 +567,7 @@ export function EventWorkspace({
             staffMode={authority === "staff"}
             onScoreTable={(pairingId) => {
               setFocusedPairingId(pairingId);
-              setTab("scoring");
+              changeTab("scoring");
             }}
           />
         </TabsContent>

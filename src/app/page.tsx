@@ -2,8 +2,11 @@
 
 // Root single-page app: landing ↔ event workspace ↔ public venue screen,
 // sticky footer included. (Sandbox constraint: one route — view switching is
-// client-side; the venue screen is hash-routed at /#/share/<CODE> so it can
-// be opened in a new tab, scanned from a QR, and reloaded independently.)
+// hash-routed client-side; the venue screen lives at /#/share/<CODE> so it
+// can be opened in a new tab, scanned from a QR, and reloaded independently.
+// ARCH-003: the organizer workspace is hash-routed too — /#/event/<id>
+// deep-links to an open workspace, ?tab=<name> pins a specific tab, reload
+// and back/forward both behave, and the URL can be shared/pasted directly.)
 //
 // R76 performance pass — the four non-landing views are lazily imported via
 // next/dynamic. Previously every visitor (a player scanning the QR poster,
@@ -15,7 +18,7 @@
 // behind a silhouette-matching skeleton (skeletons.tsx) so the handoff reads
 // as continuity. LandingView stays static — it IS the first paint.
 
-import { useEffect, useLayoutEffect, useState } from "react";
+import { useEffect, useLayoutEffect } from "react";
 import nextDynamic from "next/dynamic";
 import { TournamentHeader, TournamentFooter, SkipToContent } from "@/components/tournament/chrome";
 import { LandingView } from "@/components/tournament/landing-view";
@@ -48,10 +51,13 @@ const LegalDocView = nextDynamic(
 const useIsoLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
 export default function Home() {
-  const [openEventId, setOpenEventId] = useState<string | null>(null);
-  // R106: the top-of-funnel pings carry the language so the ES-adoption
-  // funnel is visible end to end. useI18n resolves pre-paint (R84 store),
-  // so the value here is the language the visitor actually sees.
+  // ARCH-003 — the open workspace is hash-addressed (was: plain useState, so
+  // a reload or a shared link always fell back to the landing). The hash is
+  // the single source of truth; opening/closing an event just sets it.
+  // #/event/<eventId>         → open the organizer workspace
+  //   ?tab=<name>             → deep-link a specific tab (rounds/scoring/
+  //                             standings/players/judges); unknown values
+  //                             honestly fall back to "rounds"
   const { lang } = useI18n();
   // R84: hash through useSyncExternalStore (src/lib/hash-store.ts) — the
   // client snapshot lands in React's first post-hydration flush, so the venue
@@ -86,6 +92,12 @@ export default function Home() {
   const helpMatch = /^#\/(help|faq|guide)\/?$/.exec(hash);
   const legalMatch = /^#\/(terms|privacy)\/?$/.exec(hash);
   const legalKind: LegalKind | null = legalMatch ? (legalMatch[1] as LegalKind) : null;
+  // Organizer workspace route (ARCH-003): #/event/<id> with an optional
+  // ?tab= deep link. Same shape as the share route — route, then query.
+  const eventMatch = /^#\/event\/([A-Za-z0-9][A-Za-z0-9_-]{3,40})(\?.*)?$/.exec(hash);
+  const openEventId = eventMatch?.[1] ?? null;
+  const eventQuery = new URLSearchParams(eventMatch?.[2]?.slice(1) ?? "");
+  const initialTab = eventQuery.get("tab");
   const shareQuery = new URLSearchParams(shareMatch?.[2]?.slice(1) ?? "");
   const tParam = shareQuery.get("t");
   const highlightTable = tParam !== null && /^\d{1,3}$/.test(tParam) ? Number(tParam) : null;
@@ -198,15 +210,27 @@ export default function Home() {
       <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 sm:py-8">
         {openEventId ? (
           <EventWorkspace
+            key={openEventId}
             eventId={openEventId}
+            initialTab={initialTab}
+            onTabChange={(tab) => {
+              // Mirror tab switches into the URL without spamming the back
+              // stack — history-replace keeps the deep link honest while
+              // Back still exits the workspace (the #/event entry). The
+              // hashstore re-reads location.hash on the next hashchange, so
+              // no extra notification is needed here.
+              history.replaceState(null, "", `#/event/${openEventId}?tab=${tab}`);
+            }}
             onBack={() => {
-              setOpenEventId(null);
+              // hashchange drives the store — clearing the hash is the whole
+              // exit (same contract as the venue screen's onExit).
+              window.location.hash = "";
             }}
           />
         ) : (
           <LandingView
             onOpenEvent={(id) => {
-              setOpenEventId(id);
+              window.location.hash = `#/event/${id}`;
             }}
           />
         )}
