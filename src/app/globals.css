@@ -166,6 +166,42 @@
   li {
     text-wrap: pretty;
   }
+  /* UX-003 form-factor-adaptation guide — size targets for the input method.
+     WCAG 2.5.8 floor of 24px everywhere, 44px on coarse (touch) pointers
+     where a fingertip replaces the cursor (WCAG 2.5.5). The venue screen is
+     used on phones, so the touch floor is the one that matters here. Check
+     boxes/radios are exempt from the min (their <label> gets sized instead);
+     :where() keeps the specificity at zero so component classes always win.
+     The inline-flex centering rule only targets elements that need it to
+     stay visually stable at the larger size. */
+  :root {
+    --target-size: 24px;
+  }
+  @media (pointer: coarse) {
+    :root {
+      --target-size: 44px;
+    }
+  }
+  :where(
+      button,
+      select,
+      textarea,
+      input:not([type="checkbox"], [type="radio"]),
+      [role="button"],
+      nav a,
+      label:has(input[type="checkbox"], input[type="radio"])
+    ) {
+    min-block-size: var(--target-size);
+    min-inline-size: var(--target-size);
+  }
+  :where(
+      [role="button"],
+      nav a,
+      label:has(input[type="checkbox"], input[type="radio"])
+    ) {
+    display: inline-flex;
+    align-items: center;
+  }
 }
 
 /* ---- Contrast-safe status tints (audit U3 fix) ----

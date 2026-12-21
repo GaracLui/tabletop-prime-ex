@@ -2,6 +2,11 @@
 
 // Players tab: roster management with bulk add, demo seed, check-in toggles
 // (44px targets), drop/remove with AlertDialog confirmations.
+//
+// UX-003 (audit): the self-contained dialogs moved to ./players/ —
+// bulk-add-dialog, auto-split-dialog, player-edit-dialogs (rename + group),
+// player-confirm-dialogs (drop + remove). This file keeps the roster rows,
+// filters and the add/single-add form.
 
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -10,12 +15,10 @@ import {
   CircleSlash,
   EyeOff,
   History,
-  ListPlus,
   Loader2,
   Pencil,
   Search,
   Sparkles,
-  Split,
   Tag,
   Undo2,
   UserCheck,
@@ -51,8 +54,17 @@ import { ScrollRegion } from "@/components/ui/scroll-region";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { Textarea } from "@/components/ui/textarea";
 import { PlayerHistoryDialog } from "@/components/tournament/player-history-dialog";
+import { AutoSplitDialog } from "@/components/tournament/players/auto-split-dialog";
+import { BulkAddDialog } from "@/components/tournament/players/bulk-add-dialog";
+import {
+  DropPlayerDialog,
+  RemovePlayerDialog,
+} from "@/components/tournament/players/player-confirm-dialogs";
+import {
+  PlayerGroupDialog,
+  RenamePlayerDialog,
+} from "@/components/tournament/players/player-edit-dialogs";
 import { useEventActions } from "@/hooks/use-tournament";
 import { useTierMode } from "@/components/tournament/tier-mode";
 import { useI18n } from "@/lib/i18n";
@@ -76,8 +88,6 @@ export function PlayersTab({
   const { t } = useI18n();
   const actions = useEventActions(event.id);
   const [newName, setNewName] = useState("");
-  const [bulkOpen, setBulkOpen] = useState(false);
-  const [bulkText, setBulkText] = useState("");
   const [query, setQuery] = useState("");
   const [removeTarget, setRemoveTarget] = useState<ApiPlayer | null>(null);
   const [dropTarget, setDropTarget] = useState<ApiPlayer | null>(null);
@@ -86,14 +96,6 @@ export function PlayersTab({
   // R71 groups/pools: per-player label editor + optional batch label.
   const [groupTarget, setGroupTarget] = useState<ApiPlayer | null>(null);
   const [groupValue, setGroupValue] = useState("");
-  const [bulkGroup, setBulkGroup] = useState("");
-  // R72 auto-split: distribute the roster into N pools in one shot — no more
-  // hand-tagging 39 players. Dialog state is self-contained and reset on open.
-  const [autoSplitOpen, setAutoSplitOpen] = useState(false);
-  const [splitPools, setSplitPools] = useState(2);
-  const [splitMode, setSplitMode] = useState<"snake" | "random">("snake");
-  const [splitScope, setSplitScope] = useState<"ungrouped" | "all">("ungrouped");
-  const [splitLabels, setSplitLabels] = useState("");
   // Player journey (round 12): roster rows get a history timeline too.
   const [journeyPlayer, setJourneyPlayer] = useState<ApiPlayer | null>(null);
 
@@ -125,48 +127,6 @@ export function PlayersTab({
     () => event.players.filter((p) => !p.dropped && p.group === null).length,
     [event.players]
   );
-  const splitActiveCount = useMemo(() => event.players.filter((p) => !p.dropped).length, [event.players]);
-  const splitScopeCount = splitScope === "all" ? splitActiveCount : splitUngroupedCount;
-  const splitLabelList = useMemo(
-    () =>
-      splitLabels
-        .split(",")
-        .map((s) => s.trim())
-        .filter(Boolean)
-        .slice(0, 12),
-    [splitLabels]
-  );
-  const splitLabelsValid = splitLabelList.length === 0 || splitLabelList.length === splitPools;
-  const splitLabelsFinal = splitLabelList.length > 0 ? splitLabelList : null;
-  // Honest preview: the EXACT snake walk the server runs (not a naive
-  // base+remainder split — the snake's leftover lands on the last row, whose
-  // parity decides which pool gets the extra; the QA suite caught the
-  // mismatch). Random mode shares these sizes (shuffle first, same walk).
-  const splitPreview = useMemo(() => {
-    const counts = new Array<number>(splitPools).fill(0);
-    for (let i = 0; i < splitScopeCount; i++) {
-      const row = Math.floor(i / splitPools);
-      const col = i % splitPools;
-      counts[row % 2 === 0 ? col : splitPools - 1 - col]++;
-    }
-    return counts
-      .map((c, i) => `${splitLabelsFinal?.[i] ?? String.fromCharCode(65 + i)} (${c})`)
-      .join(" · ");
-  }, [splitScopeCount, splitPools, splitLabelsFinal]);
-
-  function applyAutoSplit() {
-    actions.assignGroups.mutate(
-      {
-        pools: splitPools,
-        mode: splitMode,
-        scope: splitScope,
-        ...(splitLabelsFinal && { labels: splitLabelsFinal }),
-      },
-      {
-        onSuccess: () => setAutoSplitOpen(false),
-      }
-    );
-  }
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -188,34 +148,7 @@ export function PlayersTab({
     );
   }
 
-  function addBulk() {
-    const names = bulkText
-      .split("\n")
-      .map((n) => n.trim())
-      .filter(Boolean);
-    if (names.length === 0) {
-      toast.error(t("players.bulkEmptyError"));
-      return;
-    }
-    actions.addPlayers.mutate(
-      // R71: the whole batch lands in one pool (empty = the open pool).
-      { names, ...(bulkGroup.trim() && { group: bulkGroup.trim() }) },
-      {
-        onSuccess: () => {
-          setBulkText("");
-          setBulkGroup("");
-          setBulkOpen(false);
-        },
-      }
-    );
-  }
 
-  // UX audit R90: the API caps every name at 40 chars — surface violations
-  // in the dialog (with the first offender) instead of a generic 400 toast.
-  const bulkLongNames = bulkText
-    .split("\n")
-    .map((line) => line.trim())
-    .filter((line) => line.length > 40);
 
   // Monetization R102 — mode-aware free-plan ceiling. The SERVER decides
   // the mode (TIER_ENFORCEMENT via the layout context); this UI only
@@ -231,23 +164,7 @@ export function PlayersTab({
   // from the raw counts (33 on the roster → 1 over) — this drives the amber
   // badge and the soft-mode "over the free plan" card.
   const overBy = Math.max(0, rosterCount - FREE_PLAYER_LIMIT);
-  const bulkNames = bulkText.split("\n").map((n) => n.trim()).filter(Boolean);
-  const bulkOverCap = bulkNames.length > slotsLeft;
 
-  function saveGroup() {
-    if (!groupTarget) return;
-    const label = groupValue.trim();
-    if (label === (groupTarget.group ?? "")) return;
-    actions.updatePlayer.mutate(
-      { playerId: groupTarget.id, body: { group: label || null } },
-      {
-        onSuccess: () => {
-          toast.success(t("groups.saved"));
-          setGroupTarget(null);
-        },
-      }
-    );
-  }
 
   const seatedIds = new Set(event.rounds.flatMap((r) => r.pairings.flatMap((p) => p.playerIds)));
 
@@ -531,310 +448,16 @@ export function PlayersTab({
             <span className="relative bg-card px-2 text-xs text-muted-foreground">{t("players.or")}</span>
           </div>
 
-          <Dialog open={bulkOpen} onOpenChange={setBulkOpen}>
-            <DialogTrigger asChild>
-              <Button variant="outline" className="min-h-11 w-full gap-2">
-                <ListPlus className="size-4" aria-hidden />
-                {t("players.bulkBtn")}
-              </Button>
-            </DialogTrigger>
-            <DialogContent className="sm:max-w-md">
-              <DialogHeader>
-                <DialogTitle>{t("players.bulkTitle")}</DialogTitle>
-                <DialogDescription>{t("players.bulkDesc")}</DialogDescription>
-              </DialogHeader>
-              <div className="grid gap-1.5">
-                <Label htmlFor="bulk-names">{t("players.bulkNames")}</Label>
-                <Textarea
-                  id="bulk-names"
-                  value={bulkText}
-                  onChange={(e) => setBulkText(e.target.value)}
-                  rows={7}
-                  placeholder={"Aria Chen\nBruno Silva\nCamila Rojas"}
-                  className="scroll-slim"
-                />
-                {/* UX audit R90: the API rejects any name over 40 chars — say
-                    so here (with the first offender) instead of a generic
-                    error toast after submit. */}
-                {bulkLongNames.length > 0 && (
-                  <p
-                    className="rounded-md border border-amber-300 bg-amber-50/70 px-2.5 py-1.5 text-xs font-medium text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200"
-                    role="alert"
-                  >
-                    {t("players.bulkTooLong", { count: bulkLongNames.length })}
-                    <span className="mt-0.5 block truncate font-normal opacity-80">“{bulkLongNames[0]}”</span>
-                  </p>
-                )}
-                {/* Free-plan ceiling (R102): block mode warns and disables
-                    before submit; soft mode informs and still adds — the
-                    paste is never silently trimmed either way, and the
-                    server stays the real gate. */}
-                {bulkOverCap ? (
-                  blockMode ? (
-                    <p
-                      className="rounded-md border border-amber-300 bg-amber-50/70 px-2.5 py-1.5 text-xs font-medium text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200"
-                      role="alert"
-                      data-testid="bulk-cap-warning"
-                    >
-                      {t("players.capBulkOver", { left: slotsLeft })}
-                    </p>
-                  ) : (
-                    <p
-                      className="rounded-md border border-amber-300 bg-amber-50/70 px-2.5 py-1.5 text-xs font-medium text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200"
-                      role="status"
-                      data-testid="bulk-cap-soft"
-                    >
-                      {t("players.capBulkOverSoft", { left: Math.max(slotsLeft, 0) })}
-                    </p>
-                  )
-                ) : (
-                  slotsLeft < FREE_PLAYER_LIMIT &&
-                  slotsLeft > 0 && (
-                    <p className="text-xs text-muted-foreground">
-                      {t("players.capSlotsLeft", { n: slotsLeft, limit: FREE_PLAYER_LIMIT })}
-                    </p>
-                  )
-                )}
-              </div>
-              {/* R71: optional pool for the whole batch — the fastest way to
-                  seed Group A / Group B from a pasted list. */}
-              <div className="grid gap-1.5">
-                <Label htmlFor="bulk-group">{t("groups.bulkLabel")}</Label>
-                <Input
-                  id="bulk-group"
-                  list="existing-group-options"
-                  value={bulkGroup}
-                  onChange={(e) => setBulkGroup(e.target.value)}
-                  maxLength={40}
-                  placeholder={t("groups.placeholder")}
-                  autoComplete="off"
-                />
-                <p className="text-xs text-muted-foreground">{t("groups.bulkHint")}</p>
-              </div>
-              <DialogFooter>
-                <Button variant="outline" className="min-h-11" onClick={() => setBulkOpen(false)}>
-                  {t("common.cancel")}
-                </Button>
-                <Button
-                  className="min-h-11"
-                  onClick={addBulk}
-                  disabled={
-                    actions.addPlayers.isPending ||
-                    bulkLongNames.length > 0 ||
-                    (blockMode && bulkOverCap)
-                  }
-                >
-                  {actions.addPlayers.isPending && <Loader2 className="me-1 size-4 animate-spin" aria-hidden />}
-                  {t("players.bulkAdd", { count: bulkNames.length })}
-                </Button>
-              </DialogFooter>
-            </DialogContent>
-          </Dialog>
+          <BulkAddDialog eventId={event.id} rosterCount={event.players.length} />
 
           {/* R72 auto-split: the one-tap answer to "20 in A, 19 in B".
               Hidden while a dialog round-trip is pending; the roster count
               gate keeps it out of empty rosters where it has nothing to do. */}
-          {splitActiveCount >= 2 && (
-            <Dialog
-              open={autoSplitOpen}
-              onOpenChange={(open) => {
-                setAutoSplitOpen(open);
-                if (open) {
-                  // Fresh defaults every open — a stale pool count from last
-                  // night must not silently re-tag tonight's roster.
-                  setSplitPools(2);
-                  setSplitMode("snake");
-                  setSplitScope("ungrouped");
-                  setSplitLabels("");
-                }
-              }}
-            >
-              <DialogTrigger asChild>
-                <Button variant="outline" className="min-h-11 w-full gap-2">
-                  <Split className="size-4 text-primary" aria-hidden />
-                  {t("groups.autoBtn")}
-                </Button>
-              </DialogTrigger>
-              <DialogContent className="sm:max-w-md">
-                <DialogHeader>
-                  <DialogTitle>{t("groups.autoTitle")}</DialogTitle>
-                  <DialogDescription>{t("groups.autoDesc")}</DialogDescription>
-                </DialogHeader>
-
-                <div className="grid gap-1.5">
-                  <Label htmlFor="split-pools">{t("groups.autoPools")}</Label>
-                  <div className="flex items-center gap-2">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      className="size-11 shrink-0 p-0"
-                      onClick={() => setSplitPools((n) => Math.max(2, n - 1))}
-                      disabled={splitPools <= 2}
-                      aria-label={t("groups.autoFewer")}
-                    >
-                      −
-                    </Button>
-                    <Input
-                      id="split-pools"
-                      type="number"
-                      inputMode="numeric"
-                      min={2}
-                      max={12}
-                      value={splitPools}
-                      onChange={(e) => {
-                        const n = Number(e.target.value);
-                        if (Number.isFinite(n)) setSplitPools(Math.min(12, Math.max(2, Math.round(n))));
-                      }}
-                      className="min-h-11 text-center"
-                      aria-label={t("groups.autoPools")}
-                    />
-                    <Button
-                      type="button"
-                      variant="outline"
-                      className="size-11 shrink-0 p-0"
-                      onClick={() => setSplitPools((n) => Math.min(12, n + 1))}
-                      disabled={splitPools >= 12}
-                      aria-label={t("groups.autoMore")}
-                    >
-                      +
-                    </Button>
-                  </div>
-                  <p className="text-xs text-muted-foreground">{t("groups.autoPoolsHint")}</p>
-                </div>
-
-                <div className="grid gap-1.5">
-                  <Label htmlFor="split-labels">{t("groups.autoLabels")}</Label>
-                  <Input
-                    id="split-labels"
-                    value={splitLabels}
-                    onChange={(e) => setSplitLabels(e.target.value)}
-                    maxLength={200}
-                    placeholder={t("groups.autoLabelsPh")}
-                    autoComplete="off"
-                    // R107 (Modern Web Guidance, forms + validate-after-interaction):
-                    // a mismatch can only exist after the user typed, so
-                    // aria-invalid never fires prematurely; the description
-                    // target doubles as hint (valid) and error (invalid) and
-                    // role="status" announces the swap politely.
-                    aria-invalid={!splitLabelsValid || undefined}
-                    aria-describedby="split-labels-msg"
-                  />
-                  <p
-                    id="split-labels-msg"
-                    role="status"
-                    className={cn("text-xs", splitLabelsValid ? "text-muted-foreground" : "text-destructive")}
-                  >
-                    {splitLabelsValid ? t("groups.autoLabelsHint") : t("groups.autoLabelsMismatch", { n: splitPools })}
-                  </p>
-                </div>
-
-                {/* Mode — snake keeps the roster order fair, random shuffles */}
-                <div
-                  role="radiogroup"
-                  aria-label={t("groups.autoMode")}
-                  className="grid grid-cols-2 gap-2"
-                >
-                  {([
-                    { value: "snake", label: t("groups.autoModeSnake"), hint: t("groups.autoModeSnakeHint") },
-                    { value: "random", label: t("groups.autoModeRandom"), hint: t("groups.autoModeRandomHint") },
-                  ] as const).map((opt) => {
-                    const selected = splitMode === opt.value;
-                    return (
-                      <button
-                        key={opt.value}
-                        type="button"
-                        role="radio"
-                        aria-checked={selected}
-                        onClick={() => setSplitMode(opt.value)}
-                        className={cn(
-                          "min-h-11 rounded-xl border p-2.5 text-start transition-[border-color,background-color,box-shadow] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
-                          selected
-                            ? "border-primary/60 bg-accent/60 shadow-sm ring-1 ring-primary"
-                            : "bg-card hover:border-primary/40 hover:bg-accent/30"
-                        )}
-                      >
-                        <span className="flex items-center gap-1.5 text-sm font-semibold">
-                          {selected && <Check className="size-3.5 shrink-0 text-primary" aria-hidden />}
-                          {opt.label}
-                        </span>
-                        <span className="mt-0.5 block text-[11px] leading-snug text-muted-foreground">
-                          {opt.hint}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {/* Scope — fill the open pool vs re-balance everyone */}
-                <div
-                  role="radiogroup"
-                  aria-label={t("groups.autoScope")}
-                  className="grid grid-cols-2 gap-2"
-                >
-                  {([
-                    { value: "ungrouped", label: t("groups.autoScopeUngrouped"), hint: t("groups.autoScopeUngroupedHint", { count: splitUngroupedCount }) },
-                    { value: "all", label: t("groups.autoScopeAll"), hint: t("groups.autoScopeAllHint", { count: splitActiveCount }) },
-                  ] as const).map((opt) => {
-                    const selected = splitScope === opt.value;
-                    return (
-                      <button
-                        key={opt.value}
-                        type="button"
-                        role="radio"
-                        aria-checked={selected}
-                        onClick={() => setSplitScope(opt.value)}
-                        className={cn(
-                          "min-h-11 rounded-xl border p-2.5 text-start transition-[border-color,background-color,box-shadow] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
-                          selected
-                            ? "border-primary/60 bg-accent/60 shadow-sm ring-1 ring-primary"
-                            : "bg-card hover:border-primary/40 hover:bg-accent/30"
-                        )}
-                      >
-                        <span className="flex items-center gap-1.5 text-sm font-semibold">
-                          {selected && <Check className="size-3.5 shrink-0 text-primary" aria-hidden />}
-                          {opt.label}
-                        </span>
-                        <span className="mt-0.5 block text-[11px] leading-snug text-muted-foreground">
-                          {opt.hint}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {/* Honest preview: exactly what the split will look like */}
-                <div className="rounded-lg border bg-muted/40 px-3 py-2.5">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                    {t("groups.autoPreviewLabel")}
-                  </p>
-                  {splitScopeCount === 0 ? (
-                    <p className="mt-1 text-sm text-amber-700 dark:text-amber-400">{t("groups.autoNone")}</p>
-                  ) : (
-                    <p className="mt-1 text-sm font-semibold tabular-nums">{splitPreview}</p>
-                  )}
-                </div>
-
-                <DialogFooter>
-                  <Button variant="outline" className="min-h-11" onClick={() => setAutoSplitOpen(false)}>
-                    {t("common.cancel")}
-                  </Button>
-                  <Button
-                    className="min-h-11 gap-1.5"
-                    onClick={applyAutoSplit}
-                    disabled={
-                      actions.assignGroups.isPending ||
-                      splitScopeCount === 0 ||
-                      !splitLabelsValid ||
-                      splitPools > splitScopeCount
-                    }
-                  >
-                    {actions.assignGroups.isPending && <Loader2 className="size-4 animate-spin" aria-hidden />}
-                    {t("groups.autoApply", { count: splitScopeCount })}
-                  </Button>
-                </DialogFooter>
-              </DialogContent>
-            </Dialog>
-          )}
+          <AutoSplitDialog
+            eventId={event.id}
+            activeCount={activePlayers.length}
+            ungroupedCount={splitUngroupedCount}
+          />
 
           <Button
             variant="secondary"
@@ -912,196 +535,36 @@ export function PlayersTab({
       )}
 
       {/* Rename dialog */}
-      <Dialog open={!!renameTarget} onOpenChange={(open) => !open && setRenameTarget(null)}>
-        <DialogContent className="sm:max-w-sm">
-          <DialogHeader>
-            <DialogTitle>{t("players.renameTitle")}</DialogTitle>
-            <DialogDescription>{t("players.renameDesc")}</DialogDescription>
-          </DialogHeader>
-          <div className="grid gap-1.5">
-            <Label htmlFor="rename-player">{t("players.playerName")}</Label>
-            <Input
-              id="rename-player"
-              value={renameValue}
-              onChange={(e) => setRenameValue(e.target.value)}
-              maxLength={40}
-              autoComplete="off"
-              onKeyDown={(e) => {
-                // IME guard: Enter during CJK composition (isComposing / keyCode 229)
-                // confirms a candidate, not the edit — never submit then.
-                if (e.nativeEvent.isComposing || e.keyCode === 229) return;
-                // Same pending-guard as the Save button — Enter must not bypass it.
-                if (e.key === "Enter" && renameTarget && renameValue.trim() && !actions.updatePlayer.isPending) {
-                  actions.updatePlayer.mutate(
-                    { playerId: renameTarget.id, body: { name: renameValue.trim() } },
-                    {
-                      onSuccess: () => {
-                        toast.success(t("players.renamed"));
-                        setRenameTarget(null);
-                      },
-                    }
-                  );
-                }
-              }}
-            />
-          </div>
-          <DialogFooter>
-            <Button variant="outline" className="min-h-11" onClick={() => setRenameTarget(null)}>
-              {t("common.cancel")}
-            </Button>
-            <Button
-              className="min-h-11"
-              disabled={!renameValue.trim() || renameValue.trim() === renameTarget?.name || actions.updatePlayer.isPending}
-              onClick={() => {
-                if (!renameTarget) return;
-                actions.updatePlayer.mutate(
-                  { playerId: renameTarget.id, body: { name: renameValue.trim() } },
-                  {
-                    onSuccess: () => {
-                      toast.success(t("players.renamed"));
-                      setRenameTarget(null);
-                    },
-                  }
-                );
-              }}
-            >
-              {actions.updatePlayer.isPending && <Loader2 className="me-1 size-4 animate-spin" aria-hidden />}
-              {t("players.saveName")}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <RenamePlayerDialog
+        eventId={event.id}
+        target={renameTarget}
+        value={renameValue}
+        onValueChange={setRenameValue}
+        onClose={() => setRenameTarget(null)}
+      />
 
       {/* Group (pool) dialog — same pattern as rename: mounted only while a
           target is set, datalist offers the labels already in play. */}
-      <Dialog open={!!groupTarget} onOpenChange={(open) => !open && setGroupTarget(null)}>
-        <DialogContent className="sm:max-w-sm">
-          <DialogHeader>
-            <DialogTitle>{t("groups.editTitle")}</DialogTitle>
-            <DialogDescription>{t("groups.editDesc")}</DialogDescription>
-          </DialogHeader>
-          <div className="grid gap-1.5">
-            <Label htmlFor="player-group">{t("groups.fieldLabel")}</Label>
-            <Input
-              id="player-group"
-              list="existing-group-options"
-              value={groupValue}
-              onChange={(e) => setGroupValue(e.target.value)}
-              maxLength={40}
-              placeholder={t("groups.placeholder")}
-              autoComplete="off"
-              onKeyDown={(e) => {
-                // IME guard: Enter during CJK composition (isComposing / keyCode 229)
-                // confirms a candidate, not the edit — never submit then.
-                if (e.nativeEvent.isComposing || e.keyCode === 229) return;
-                // Same pending-guard as the Save button — Enter must not bypass it.
-                if (e.key === "Enter" && groupTarget && !actions.updatePlayer.isPending) saveGroup();
-              }}
-            />
-            <datalist id="existing-group-options">
-              {existingGroups.map((g) => (
-                <option key={g} value={g} />
-              ))}
-            </datalist>
-          </div>
-          <DialogFooter>
-            {groupTarget?.group && (
-              <Button
-                variant="outline"
-                className="min-h-11"
-                disabled={actions.updatePlayer.isPending}
-                onClick={() => {
-                  if (!groupTarget) return;
-                  actions.updatePlayer.mutate(
-                    { playerId: groupTarget.id, body: { group: null } },
-                    {
-                      onSuccess: () => {
-                        toast.success(t("groups.saved"));
-                        setGroupTarget(null);
-                      },
-                    }
-                  );
-                }}
-              >
-                {t("groups.clear")}
-              </Button>
-            )}
-            <Button
-              className="min-h-11"
-              disabled={!groupTarget || groupValue.trim() === (groupTarget?.group ?? "") || actions.updatePlayer.isPending}
-              onClick={saveGroup}
-            >
-              {actions.updatePlayer.isPending && <Loader2 className="me-1 size-4 animate-spin" aria-hidden />}
-              {t("groups.save")}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <PlayerGroupDialog
+        eventId={event.id}
+        target={groupTarget}
+        value={groupValue}
+        onValueChange={setGroupValue}
+        onClose={() => setGroupTarget(null)}
+        existingGroups={existingGroups}
+      />
 
-      {/* Confirmations */}
-      <AlertDialog open={!!dropTarget} onOpenChange={(open) => !open && setDropTarget(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t("players.dropTitle", { name: dropTarget?.name ?? "" })}</AlertDialogTitle>
-            <AlertDialogDescription>{t("players.dropDesc")}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel className="min-h-11">{t("players.keepPlaying")}</AlertDialogCancel>
-            <AlertDialogAction
-              className="min-h-11"
-              onClick={() => {
-                const target = dropTarget;
-                setDropTarget(null);
-                if (!target) return;
-                actions.updatePlayer.mutate(
-                  { playerId: target.id, body: { dropped: true, checkedIn: false } },
-                  {
-                    onSuccess: () => {
-                      // Same one-tap-undo contract as seat swaps: restoring
-                      // is exactly the inverse PATCH, so the toast can offer
-                      // it honestly instead of a vague "done".
-                      toast.success(t("players.droppedToast", { name: target.name }), {
-                        duration: 8000,
-                        action: {
-                          label: t("toasts.undo"),
-                          onClick: () =>
-                            actions.updatePlayer.mutate({
-                              playerId: target.id,
-                              body: { dropped: false, checkedIn: false },
-                            }),
-                        },
-                      });
-                    },
-                  }
-                );
-              }}
-            >
-              {t("players.dropAction")}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <DropPlayerDialog
+        eventId={event.id}
+        target={dropTarget}
+        onClose={() => setDropTarget(null)}
+      />
 
-      <AlertDialog open={!!removeTarget} onOpenChange={(open) => !open && setRemoveTarget(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t("players.removeTitle", { name: removeTarget?.name ?? "" })}</AlertDialogTitle>
-            <AlertDialogDescription>{t("players.removeDesc")}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel className="min-h-11">{t("common.cancel")}</AlertDialogCancel>
-            <AlertDialogAction
-              className="min-h-11 bg-destructive text-white hover:bg-destructive/90"
-              onClick={() => {
-                if (removeTarget) actions.deletePlayer.mutate(removeTarget.id);
-                setRemoveTarget(null);
-              }}
-            >
-              {t("players.removeAction")}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <RemovePlayerDialog
+        eventId={event.id}
+        target={removeTarget}
+        onClose={() => setRemoveTarget(null)}
+      />
 
       {journeyPlayer && (
         <PlayerHistoryDialog event={event} player={journeyPlayer} onClose={() => setJourneyPlayer(null)} />
