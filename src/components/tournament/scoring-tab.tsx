@@ -413,8 +413,8 @@ function TableScoreCard({
               {disputedPlacements && disputedPlacements.length > 0 && (
                 <span className="mt-1 block font-medium">
                   {t("scoring.disputeProposal", {
-                    list: [...disputedPlacements]
-                      .sort((a, b) => a.placement - b.placement)
+                    list: disputedPlacements
+                      .toSorted((a, b) => a.placement - b.placement)
                       .map(
                         (pl) =>
                           `${seated.find((s) => s.id === pl.playerId)?.name ?? t("rounds.unknownPlayer")} ${ordinal(pl.placement)}`

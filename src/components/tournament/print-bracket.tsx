@@ -64,8 +64,8 @@ function buildSections(event: ApiEventDetail): BracketSection[] {
     key,
     rounds: elimRounds.map((round) => ({
       round,
-      matches: [...round.pairings]
-        .sort((a, b) => a.tableNumber - b.tableNumber)
+      matches: round.pairings
+        .toSorted((a, b) => a.tableNumber - b.tableNumber)
         .filter((p) => {
           const pool = p.tableNumber === 0 ? groupOf.get(p.playerIds[0] ?? "") : null;
           if (pool !== null) return pool === key; // BYE seat groups by its holder

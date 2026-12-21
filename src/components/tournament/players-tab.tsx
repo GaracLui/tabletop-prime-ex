@@ -927,6 +927,9 @@ export function PlayersTab({
               maxLength={40}
               autoComplete="off"
               onKeyDown={(e) => {
+                // IME guard: Enter during CJK composition (isComposing / keyCode 229)
+                // confirms a candidate, not the edit — never submit then.
+                if (e.nativeEvent.isComposing || e.keyCode === 229) return;
                 // Same pending-guard as the Save button — Enter must not bypass it.
                 if (e.key === "Enter" && renameTarget && renameValue.trim() && !actions.updatePlayer.isPending) {
                   actions.updatePlayer.mutate(
@@ -988,6 +991,9 @@ export function PlayersTab({
               placeholder={t("groups.placeholder")}
               autoComplete="off"
               onKeyDown={(e) => {
+                // IME guard: Enter during CJK composition (isComposing / keyCode 229)
+                // confirms a candidate, not the edit — never submit then.
+                if (e.nativeEvent.isComposing || e.keyCode === 229) return;
                 // Same pending-guard as the Save button — Enter must not bypass it.
                 if (e.key === "Enter" && groupTarget && !actions.updatePlayer.isPending) saveGroup();
               }}

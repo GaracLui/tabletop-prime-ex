@@ -138,7 +138,7 @@ export function StaffSignInForm({
           value={code}
           onChange={(e) => setCode(e.target.value)}
           placeholder={t("staff.codePlaceholder")}
-          autoComplete="off"
+          autoComplete="current-password"
           className="min-h-11 font-mono tracking-[0.3em]"
           autoFocus={autoFocusCode}
           aria-invalid={identity.signIn.isError}
