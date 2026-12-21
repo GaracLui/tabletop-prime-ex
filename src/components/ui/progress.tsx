@@ -1,30 +1,28 @@
-"use client"
-
+// PKG-002 (modern-web-guidance audit): Radix Progress → native <progress>.
+// The R111 `accent-color: var(--primary)` root rule + the appearance:none
+// track/value rules in globals.css paint the same amber-on-tint bar; the
+// element keeps its implicit progressbar role and value/max semantics.
 import * as React from "react"
-import * as ProgressPrimitive from "@radix-ui/react-progress"
 
 import { cn } from "@/lib/utils"
 
 function Progress({
   className,
   value,
+  max = 100,
   ...props
-}: React.ComponentProps<typeof ProgressPrimitive.Root>) {
+}: React.ComponentProps<"progress">) {
   return (
-    <ProgressPrimitive.Root
+    <progress
       data-slot="progress"
+      value={value}
+      max={max}
       className={cn(
-        "bg-primary/20 relative h-2 w-full overflow-hidden rounded-full",
+        "bg-primary/20 relative h-2 w-full overflow-hidden rounded-full border-0",
         className
       )}
       {...props}
-    >
-      <ProgressPrimitive.Indicator
-        data-slot="progress-indicator"
-        className="bg-primary h-full w-full flex-1 transition-transform"
-        style={{ transform: `translateX(-${100 - (value || 0)}%)` }}
-      />
-    </ProgressPrimitive.Root>
+    />
   )
 }
 

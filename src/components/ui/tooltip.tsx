@@ -1,60 +1,97 @@
 "use client"
 
+// UI-002 (modern-web-guidance audit): Radix Tooltip → CSS-only tooltip.
+// A real wrapper span anchors the absolutely-positioned content; the trigger
+// is its `peer/tt` sibling, so hover (peer-hover) and keyboard focus
+// (peer-focus-visible) show the tooltip with a 200 ms entrance delay — the
+// delayDuration Radix provided — and an instant exit. The guide's Rule 3
+// (overlays that are not dialogs) is satisfied without any tooltip JS: no
+// portal, no top layer, no Radix dependency. The trigger keeps an
+// aria-describedby link to the content (Radix wired that implicitly).
+
 import * as React from "react"
-import * as TooltipPrimitive from "@radix-ui/react-tooltip"
+import { Slot } from "@radix-ui/react-slot"
 
 import { cn } from "@/lib/utils"
 
+const TooltipIdContext = React.createContext<string | undefined>(undefined)
+
+// CSS-only tooltips have no provider state; kept for API parity. The
+// delayDuration prop is accepted (and ignored) so the three call sites that
+// pass it keep compiling — the CSS delay classes below bake in 200 ms.
 function TooltipProvider({
-  delayDuration = 0,
-  ...props
-}: React.ComponentProps<typeof TooltipPrimitive.Provider>) {
+  children,
+}: {
+  children?: React.ReactNode
+  delayDuration?: number
+}) {
+  return <>{children}</>
+}
+
+function Tooltip({ children }: { children?: React.ReactNode }) {
+  const id = React.useId()
   return (
-    <TooltipPrimitive.Provider
-      data-slot="tooltip-provider"
-      delayDuration={delayDuration}
+    <TooltipIdContext.Provider value={id}>
+      <span data-slot="tooltip" className="relative inline-flex">
+        {children}
+      </span>
+    </TooltipIdContext.Provider>
+  )
+}
+
+function TooltipTrigger({
+  asChild,
+  className,
+  ...props
+}: React.ComponentProps<"button"> & {
+  asChild?: boolean
+}) {
+  const id = React.useContext(TooltipIdContext)
+  const Comp = asChild ? Slot : "button"
+  return (
+    <Comp
+      data-slot="tooltip-trigger"
+      aria-describedby={id}
+      className={cn("peer/tt", className)}
       {...props}
     />
   )
 }
 
-function Tooltip({
-  ...props
-}: React.ComponentProps<typeof TooltipPrimitive.Root>) {
-  return (
-    <TooltipProvider>
-      <TooltipPrimitive.Root data-slot="tooltip" {...props} />
-    </TooltipProvider>
-  )
-}
-
-function TooltipTrigger({
-  ...props
-}: React.ComponentProps<typeof TooltipPrimitive.Trigger>) {
-  return <TooltipPrimitive.Trigger data-slot="tooltip-trigger" {...props} />
-}
-
 function TooltipContent({
   className,
-  sideOffset = 0,
   children,
+  sideOffset = 0,
+  style,
   ...props
-}: React.ComponentProps<typeof TooltipPrimitive.Content>) {
+}: React.ComponentProps<"span"> & {
+  sideOffset?: number
+}) {
+  const id = React.useContext(TooltipIdContext)
   return (
-    <TooltipPrimitive.Portal>
-      <TooltipPrimitive.Content
-        data-slot="tooltip-content"
-        sideOffset={sideOffset}
-        className={cn(
-          "bg-primary text-primary-foreground animate-in fade-in-0 zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 z-50 w-fit origin-(--radix-tooltip-content-transform-origin) rounded-md px-3 py-1.5 text-xs text-balance",
-          className
-        )}
-        {...props}
-      >
-        {children}
-        <TooltipPrimitive.Arrow className="bg-primary fill-primary z-50 size-2.5 translate-y-[calc(-50%_-_2px)] rotate-45 rounded-[2px]" />
-      </TooltipPrimitive.Content>
-    </TooltipPrimitive.Portal>
+    <span
+      role="tooltip"
+      id={id}
+      data-slot="tooltip-content"
+      style={{
+        ...style,
+        // sideOffset joins the arrow clearance.
+        marginBottom: sideOffset ? `${sideOffset + 4}px` : undefined,
+      }}
+      className={cn(
+        "pointer-events-none invisible absolute bottom-full left-1/2 z-50 -translate-x-1/2 w-fit rounded-md bg-primary px-3 py-1.5 text-xs text-primary-foreground text-balance opacity-0 scale-95 transition-[opacity,scale] duration-150 ease-out",
+        "peer-hover/tt:visible peer-hover/tt:opacity-100 peer-hover/tt:scale-100 peer-hover/tt:delay-200",
+        "peer-focus-visible/tt:visible peer-focus-visible/tt:opacity-100 peer-focus-visible/tt:scale-100 peer-focus-visible/tt:delay-200",
+        className
+      )}
+      {...props}
+    >
+      {children}
+      <span
+        aria-hidden
+        className="absolute top-full left-1/2 -translate-x-1/2 -translate-y-1/2 size-2.5 rotate-45 rounded-[2px] bg-primary"
+      />
+    </span>
   )
 }
 

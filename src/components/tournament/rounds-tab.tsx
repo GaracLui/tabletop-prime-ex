@@ -212,7 +212,9 @@ function SearchablePlayerSelect({
           <ChevronsUpDown className="size-4 shrink-0 text-muted-foreground" aria-hidden />
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-(--radix-popover-trigger-width) min-w-56 p-0" align="start">
+      {/* UI-002: the trigger is the CSS anchor — anchor-size(width) matches
+          its width the way --radix-popover-trigger-width used to. */}
+      <PopoverContent className="w-[anchor-size(width)] min-w-56 p-0" align="start">
         <Command shouldFilter={false}>
           <CommandInput
             value={query}

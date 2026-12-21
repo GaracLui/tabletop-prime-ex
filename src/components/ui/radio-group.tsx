@@ -1,44 +1,73 @@
 "use client"
 
+// PKG-002 (modern-web-guidance audit): Radix RadioGroup → native
+// <input type="radio">s. The group generates a shared name (useId) so the
+// browser owns exclusivity and arrow-key roving; value/onValueChange stay
+// bridged for the controlled call sites. The R111 root `accent-color` paints
+// the amber dot; native appearance is kept (the guide's accent-color pattern
+// for radios).
 import * as React from "react"
-import * as RadioGroupPrimitive from "@radix-ui/react-radio-group"
-import { CircleIcon } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 
+type RadioGroupContextValue = {
+  name: string
+  value?: string
+  onValueChange?: (value: string) => void
+}
+
+const RadioGroupContext = React.createContext<RadioGroupContextValue | null>(
+  null,
+)
+
 function RadioGroup({
   className,
+  value,
+  onValueChange,
   ...props
-}: React.ComponentProps<typeof RadioGroupPrimitive.Root>) {
+}: React.ComponentProps<"div"> & {
+  value?: string
+  onValueChange?: (value: string) => void
+}) {
+  const name = React.useId()
+  const ctx = React.useMemo(
+    () => ({ name, value, onValueChange }),
+    [name, value, onValueChange],
+  )
   return (
-    <RadioGroupPrimitive.Root
-      data-slot="radio-group"
-      className={cn("grid gap-3", className)}
-      {...props}
-    />
+    <RadioGroupContext.Provider value={ctx}>
+      <div
+        role="radiogroup"
+        data-slot="radio-group"
+        className={cn("grid gap-3", className)}
+        {...props}
+      />
+    </RadioGroupContext.Provider>
   )
 }
 
 function RadioGroupItem({
   className,
+  value,
   ...props
-}: React.ComponentProps<typeof RadioGroupPrimitive.Item>) {
+}: Omit<React.ComponentProps<"input">, "type" | "onChange"> & {
+  value: string
+}) {
+  const ctx = React.useContext(RadioGroupContext)
   return (
-    <RadioGroupPrimitive.Item
+    <input
+      type="radio"
       data-slot="radio-group-item"
+      name={ctx?.name}
+      value={value}
+      checked={ctx?.value === undefined ? undefined : ctx.value === value}
+      onChange={() => ctx?.onValueChange?.(value)}
       className={cn(
-        "border-input text-primary focus-visible:border-ring focus-visible:ring-ring aria-invalid:ring-destructive dark:aria-invalid:ring-destructive aria-invalid:border-destructive dark:bg-input/30 aspect-square size-4 shrink-0 rounded-full border shadow-xs transition-[color,box-shadow] outline-none focus-visible:ring-[3px] disabled:cursor-not-allowed disabled:opacity-50",
+        "aspect-square size-4 shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
         className
       )}
       {...props}
-    >
-      <RadioGroupPrimitive.Indicator
-        data-slot="radio-group-indicator"
-        className="relative flex items-center justify-center"
-      >
-        <CircleIcon className="fill-primary absolute top-1/2 left-1/2 size-2 -translate-x-1/2 -translate-y-1/2" />
-      </RadioGroupPrimitive.Indicator>
-    </RadioGroupPrimitive.Item>
+    />
   )
 }
 

@@ -280,6 +280,133 @@
   }
 }
 
+/* ---------------------------------------------------------------------------
+   UI-002 / PKG-002 — native top-layer overlays (dialog / popover) and native
+   form primitives. Written per three modern-web-guidance guides:
+   • "dialog" + "prevent-page-scroll-under-modal-dialog": showModal() gives
+     the top layer, focus containment, inert page and Esc handling — the CSS
+     only adds the MANDATORY scroll containment (no overflow:hidden hacks on
+     html/body, which the guide forbids) and the backdrop paint.
+   • "animate-to-from-top-layer": entry via @starting-style, exit via a
+     transition to the closed base state, always listing display and overlay
+     with transition-behavior: allow-discrete (separate declaration — a
+     shorthand would reset it in older browsers), transforms only under
+     prefers-reduced-motion: no-preference.
+   Tailwind preflight zeroes margin on every element, so the UA auto-centering
+   of modal dialogs is re-asserted here.
+   --------------------------------------------------------------------------- */
+@layer base {
+  dialog[data-slot="dialog-content"],
+  dialog[data-slot="alert-dialog-content"] {
+    position: fixed;
+    inset: 0;
+    margin: auto;
+    height: fit-content;
+    /* Tall dialogs cap at the viewport and hand overflow to the internal
+       scroll body (min-h-0 flex-1) — the old Radix contract kept by the
+       scrollBody wrapper. */
+    max-height: calc(100dvh - 2rem);
+    /* MANDATORY: scroll gestures inside the modal never chain to the page. */
+    overscroll-behavior: contain;
+  }
+
+  dialog[data-slot]::backdrop {
+    background-color: rgb(0 0 0 / 50%);
+    /* MANDATORY: ::backdrop defaults to overflow: visible (not a scroll
+       container) — making it one is what lets overscroll-behavior bite. */
+    overflow: hidden;
+    overscroll-behavior: contain;
+  }
+
+  /* Closed base state: the exit transition target. display is NOT set
+     unconditionally (guide) — the UA stylesheet owns display:none when
+     closed and the `open:flex` / `open:grid` utilities own the open state. */
+  dialog[data-slot="dialog-content"],
+  dialog[data-slot="alert-dialog-content"] {
+    opacity: 0;
+    transition-property: opacity, transform, display, overlay;
+    transition-duration: 200ms;
+    transition-timing-function: ease-out;
+    transition-behavior: allow-discrete;
+  }
+  dialog[data-slot="dialog-content"][open],
+  dialog[data-slot="alert-dialog-content"][open] {
+    opacity: 1;
+    @starting-style {
+      opacity: 0;
+    }
+  }
+  dialog[data-slot="dialog-content"]::backdrop,
+  dialog[data-slot="alert-dialog-content"]::backdrop {
+    transition-property: background-color, display, overlay;
+    transition-duration: 200ms;
+    transition-timing-function: ease-out;
+    transition-behavior: allow-discrete;
+  }
+  dialog[data-slot="dialog-content"][open]::backdrop,
+  dialog[data-slot="alert-dialog-content"][open]::backdrop {
+    @starting-style {
+      background-color: transparent;
+    }
+  }
+  /* The zoom is spatial motion: scale only without a reduced-motion
+     preference; reduce keeps the short fade (guide's exact split). */
+  @media (prefers-reduced-motion: no-preference) {
+    dialog[data-slot="dialog-content"],
+    dialog[data-slot="alert-dialog-content"] {
+      transform: scale(0.95);
+    }
+    dialog[data-slot="dialog-content"][open],
+    dialog[data-slot="alert-dialog-content"][open] {
+      transform: scale(1);
+      @starting-style {
+        transform: scale(0.95);
+      }
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    dialog[data-slot="dialog-content"],
+    dialog[data-slot="alert-dialog-content"] {
+      transition-duration: 100ms;
+    }
+  }
+
+  /* Popover content: anchor positioning (the trigger carries the inline
+     anchor-name; the component sets position-anchor + --pop-justify). The
+     below-center cell + justify-self pinning reproduces Radix's align
+     contract; without anchor support the popover still opens in its UA
+     position — degraded but functional. --pop-offset stands in for the
+     Radix sideOffset. */
+  [data-slot="popover-content"] {
+    margin: 0;
+    margin-block-start: var(--pop-offset, 4px);
+    position-area: block-end center;
+    justify-self: var(--pop-justify, normal);
+    position-try-fallbacks: flip-block, flip-inline;
+  }
+  [data-slot="popover-content"]::backdrop {
+    background-color: transparent;
+  }
+
+  /* Native <progress>: appearance:none re-claims the paint (track = the
+     element's bg-primary/20 utility, value bar = primary). */
+  progress[data-slot="progress"] {
+    appearance: none;
+  }
+  progress[data-slot="progress"]::-webkit-progress-bar {
+    background: transparent;
+    border-radius: inherit;
+  }
+  progress[data-slot="progress"]::-webkit-progress-value {
+    background: var(--primary);
+    border-radius: 9999px;
+  }
+  progress[data-slot="progress"]::-moz-progress-bar {
+    background: var(--primary);
+    border-radius: 9999px;
+  }
+}
+
 /* ---- WCAG 2.3.3 / vestibular safety — reworked in R111 per the motion guide ----
    The R57 global kill switch (every animation and transition zeroed on *) also
    zeroed ~87 non-motion transitions — hover/focus color feedback died for
