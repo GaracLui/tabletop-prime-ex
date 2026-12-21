@@ -5,27 +5,23 @@
 // linked to that table) — meant to be taped to the table and survive the
 // whole event. Unlike the per-round slips (names + boxes to fill), a poster
 // carries no round data: print once, reuse every round.
-// Same print pipeline as the slips: body-level portal (.print-root) +
-// display-based @media print isolation in globals.css, 2-up paper grid,
-// always-light paper styling. publicBaseUrl wins over window.location (the
-// dead-poster rule) via the shared slipScanUrl helper.
+// Same print pipeline as the slips (print-shell, UI-003): shared PrintDialog
+// frame + body-level portal (.print-root) + display-based @media print
+// isolation in globals.css, 2-up paper grid, always-light paper styling.
+// publicBaseUrl wins over window.location (the dead-poster rule) via the
+// shared slipScanUrl helper.
 
-import { useEffect, useMemo, useState } from "react";
-import { createPortal } from "react-dom";
-import { Bookmark, Gamepad2, Hash, Printer } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Bookmark, Hash } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { getPrintHost } from "@/components/tournament/print-host";
+import {
+  PaperEventHeader,
+  PaperSheet,
+  PrintDialog,
+  useGeneratedAt,
+} from "@/components/tournament/print-shell";
 import { slipScanUrl } from "@/components/tournament/print-sheets";
 import {
   PrintQr,
@@ -51,7 +47,7 @@ export function PrintPostersDialog({
   defaultTables: number;
   onClose: () => void;
 }) {
-  const { t, lang } = useI18n();
+  const { t } = useI18n();
   const [countStr, setCountStr] = useState(String(Math.max(1, defaultTables)));
   // QR language choice (round 45, shared kit since round 46), remembered
   // across opens on this device.
@@ -62,14 +58,7 @@ export function PrintPostersDialog({
   const countValid = Number.isInteger(count) && count >= 1 && count <= MAX_TABLES;
 
   // Date is computed once per dialog open (provenance, not a live clock).
-  const generatedAt = useMemo(
-    () =>
-      new Intl.DateTimeFormat(lang === "es" ? "es-AR" : "en-US", {
-        dateStyle: "medium",
-        timeStyle: "short",
-      }).format(new Date()),
-    [lang]
-  );
+  const generatedAt = useGeneratedAt();
 
   const posters =
     countValid && count >= 1
@@ -78,73 +67,55 @@ export function PrintPostersDialog({
         ))
       : null;
   return (
-    <>
-      <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
-        {/* Print action PINNED: poster options + preview scroll, Cancel/Print stay on the frame. */}
-        <DialogContent
-          className="max-h-[90vh] overflow-y-auto scroll-slim sm:max-w-3xl print:hidden"
-          pinnedFooter={
-            <DialogFooter className="gap-2">
-              <Button variant="outline" className="min-h-11" onClick={onClose}>
-                {t("common.cancel")}
-              </Button>
-              <Button className="min-h-11 gap-2" disabled={!countValid} onClick={() => window.print()}>
-                <Printer className="size-4" aria-hidden />
-                {t("print.printButton")}
-              </Button>
-            </DialogFooter>
-          }
-        >
-          <DialogHeader>
-            <DialogTitle>{t("posters.title")}</DialogTitle>
-            <DialogDescription>
-              {t("posters.desc")}{" "}
-              <span className="font-medium text-foreground">
-                {t("posters.countHint", { max: MAX_TABLES })}
-              </span>
-            </DialogDescription>
-          </DialogHeader>
+    <PrintDialog
+      title={t("posters.title")}
+      description={
+        <>
+          {t("posters.desc")}{" "}
+          <span className="font-medium text-foreground">
+            {t("posters.countHint", { max: MAX_TABLES })}
+          </span>
+        </>
+      }
+      paper={<div className="print-grid-2">{posters}</div>}
+      printDisabled={!countValid}
+      onClose={onClose}
+    >
+      {/* Count picker — the poster set is event-level, so the organizer
+          chooses how many physical tables to cover. Default = the highest
+          table ever paired (pre-filled, still editable). */}
+      <div className="space-y-1.5">
+        <Label htmlFor="posters-count" className="text-sm font-medium">
+          {t("posters.countLabel")}
+        </Label>
+        <Input
+          id="posters-count"
+          type="number"
+          inputMode="numeric"
+          min={1}
+          max={MAX_TABLES}
+          value={countStr}
+          onChange={(e) => setCountStr(e.target.value)}
+          className="max-w-32"
+          aria-label={t("posters.countLabel")}
+        />
+        {!countValid && (
+          <p role="alert" className="text-xs font-medium text-amber-700 dark:text-amber-400">
+            {t("posters.badCount", { max: MAX_TABLES })}
+          </p>
+        )}
+      </div>
 
-          {/* Count picker — the poster set is event-level, so the organizer
-              chooses how many physical tables to cover. Default = the highest
-              table ever paired (pre-filled, still editable). */}
-          <div className="space-y-1.5">
-            <Label htmlFor="posters-count" className="text-sm font-medium">
-              {t("posters.countLabel")}
-            </Label>
-            <Input
-              id="posters-count"
-              type="number"
-              inputMode="numeric"
-              min={1}
-              max={MAX_TABLES}
-              value={countStr}
-              onChange={(e) => setCountStr(e.target.value)}
-              className="max-w-32"
-              aria-label={t("posters.countLabel")}
-            />
-            {!countValid && (
-              <p role="alert" className="text-xs font-medium text-amber-700 dark:text-amber-400">
-                {t("posters.badCount", { max: MAX_TABLES })}
-              </p>
-            )}
-          </div>
+      {/* QR language picker (round 45; shared kit since round 46) —
+          radio cards, 44px targets, honest hints. "My language"
+          preserves the round-41 default so existing setups see no
+          change. */}
+      <QrLangPicker ns="posters" value={qrLang} onChange={setQrLang} />
 
-          {/* QR language picker (round 45; shared kit since round 46) —
-              radio cards, 44px targets, honest hints. "My language"
-              preserves the round-41 default so existing setups see no
-              change. */}
-          <QrLangPicker ns="posters" value={qrLang} onChange={setQrLang} />
-
-          {/* Paper preview (screen only) — always two-up for compactness;
-              paper prints through the 2-up grid below. */}
-          <div className="grid gap-4 py-1 sm:grid-cols-2">{posters}</div>
-        </DialogContent>
-      </Dialog>
-
-      {/* Print output — body-level portal, the only thing on the paper. */}
-      {createPortal(<div className="print-grid-2">{posters}</div>, getPrintHost())}
-    </>
+      {/* Paper preview (screen only) — always two-up for compactness;
+          paper prints through the 2-up grid below. */}
+      <div className="grid gap-4 py-1 sm:grid-cols-2">{posters}</div>
+    </PrintDialog>
   );
 }
 
@@ -183,20 +154,9 @@ function TablePoster({
   // base) and the venue opens it transiently (no write on the visitor side).
 
   return (
-    <div
-      className="print-slip flex flex-col rounded-xl border-2 border-zinc-800 bg-white p-5 text-zinc-900 shadow-sm print:rounded-none print:border-zinc-400 print:shadow-none"
-      aria-label={t("posters.posterAria", { n: tableNumber })}
-    >
+    <PaperSheet kind="poster" ariaLabel={t("posters.posterAria", { n: tableNumber })}>
       {/* Header: event identity */}
-      <div className="border-b-2 border-zinc-800 pb-2.5 print:border-zinc-400">
-        <p className="truncate text-[11px] font-bold uppercase tracking-widest text-zinc-500">
-          {event.name}
-        </p>
-        <p className="mt-0.5 flex items-center gap-1.5 text-sm font-semibold">
-          <Gamepad2 className="size-3.5 shrink-0 text-zinc-500" aria-hidden />
-          <span className="truncate">{event.gameName}</span>
-        </p>
-      </div>
+      <PaperEventHeader event={event} gameLabel={event.gameName} />
 
       {/* Giant table number — the thing people actually read from afar.
           The number itself is language-neutral; the small caps label says
@@ -258,6 +218,6 @@ function TablePoster({
           {t("print.generatedAt", { date: generatedAt })}
         </p>
       </div>
-    </div>
+    </PaperSheet>
   );
 }

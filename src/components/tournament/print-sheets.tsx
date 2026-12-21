@@ -9,26 +9,17 @@
 // (the visibility-based pattern proved unreliable in headless print).
 // Slips always render light (paper), never theme colors.
 
-import { useEffect, useMemo, useState } from "react";
-import { createPortal } from "react-dom";
-import {
-  Bookmark,
-  Check,
-  Gamepad2,
-  Hash,
-  Printer,
-} from "lucide-react";
+import { useEffect, useState } from "react";
+import { Hash } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { getPrintHost } from "@/components/tournament/print-host";
+  EventCodeChip,
+  PaperEventHeader,
+  PaperSheet,
+  PrintDialog,
+  RadioCardGroup,
+  useGeneratedAt,
+} from "@/components/tournament/print-shell";
 import {
   QrLangPicker,
   loadQrLangPref,
@@ -39,7 +30,6 @@ import {
 import { useI18n } from "@/lib/i18n";
 import type { ApiEventDetail, ApiRound } from "@/lib/tournament/client";
 import type { ApiPairing } from "@/lib/tournament/serialize";
-import { cn } from "@/lib/utils";
 
 /** Paper layout for the slips: two per page (paper saver) or one per page
  * (bigger writing boxes). Remembered on this device — kiosk organizers stop
@@ -101,7 +91,7 @@ export function PrintSlipsDialog({
   round: ApiRound;
   onClose: () => void;
 }) {
-  const { t, lang } = useI18n();
+  const { t } = useI18n();
   const slips = round.pairings.filter((p) => p.tableNumber !== 0);
   const byePairings = round.pairings.filter((p) => p.tableNumber === 0);
   const byeCount = byePairings.reduce((n, p) => n + p.playerIds.length, 0);
@@ -117,14 +107,7 @@ export function PrintSlipsDialog({
   const [qrLang, setQrLang] = useState<QrLang>(() => loadQrLangPref(SLIP_QR_LANG_KEY));
   useEffect(() => persistQrLangPref(SLIP_QR_LANG_KEY, qrLang), [qrLang]);
   // Date is computed once per dialog open (provenance, not a live clock).
-  const generatedAt = useMemo(
-    () =>
-      new Intl.DateTimeFormat(lang === "es" ? "es-AR" : "en-US", {
-        dateStyle: "medium",
-        timeStyle: "short",
-      }).format(new Date()),
-    [lang]
-  );
+  const generatedAt = useGeneratedAt();
 
   const slipsNode = slips.map((pairing) => (
     <TableSlip
@@ -173,99 +156,52 @@ export function PrintSlipsDialog({
   const sheetNodes = [...slipsNode, byeSlipNode];
 
   return (
-    <>
-      <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
-        {/* Print action PINNED: slip count + preview scroll, Cancel/Print stay on the frame. */}
-        <DialogContent
-          className="max-h-[90vh] overflow-y-auto scroll-slim sm:max-w-3xl print:hidden"
-          pinnedFooter={
-            <DialogFooter className="gap-2">
-              <Button variant="outline" className="min-h-11" onClick={onClose}>
-                {t("common.cancel")}
-              </Button>
-              <Button className="min-h-11 gap-2" onClick={() => window.print()}>
-                <Printer className="size-4" aria-hidden />
-                {t("print.printButton")}
-              </Button>
-            </DialogFooter>
-          }
-        >
-          <DialogHeader>
-            <DialogTitle>{t("print.title")}</DialogTitle>
-            <DialogDescription>
-              {t("print.desc")}{" "}
-              <span className="font-medium text-foreground">
-                {t("print.tablesCount", { count: slips.length + (byeCount > 0 ? 1 : 0) })}
-              </span>
-              {byeCount > 0 && (
-                <span className="block text-amber-700 dark:text-amber-400">
-                  {t("print.byeNote", { count: byeCount })}
-                  {round.byeAwardModeOverride === "average" &&
-                    " " + t("print.byeAvgOverrideNote")}
-                  {round.byeAwardModeOverride !== "average" &&
-                    round.byePointsOverride !== null &&
-                    " " + t("print.byeOverrideNote", { n: round.byePointsOverride })}
-                </span>
-              )}
-            </DialogDescription>
-          </DialogHeader>
+    <PrintDialog
+      title={t("print.title")}
+      description={
+        <>
+          {t("print.desc")}{" "}
+          <span className="font-medium text-foreground">
+            {t("print.tablesCount", { count: slips.length + (byeCount > 0 ? 1 : 0) })}
+          </span>
+          {byeCount > 0 && (
+            <span className="block text-amber-700 dark:text-amber-400">
+              {t("print.byeNote", { count: byeCount })}
+              {round.byeAwardModeOverride === "average" &&
+                " " + t("print.byeAvgOverrideNote")}
+              {round.byeAwardModeOverride !== "average" &&
+                round.byePointsOverride !== null &&
+                " " + t("print.byeOverrideNote", { n: round.byePointsOverride })}
+            </span>
+          )}
+        </>
+      }
+      paper={
+        <div className={layout === "two" ? "print-grid-2" : undefined}>{sheetNodes}</div>
+      }
+      onClose={onClose}
+    >
+      {/* Paper preview (screen only) — always two-up for compactness;
+          the layout choice below affects the printed page only. */}
+      <div className="grid gap-4 py-1 sm:grid-cols-2">{sheetNodes}</div>
 
-          {/* Paper preview (screen only) — always two-up for compactness;
-              the layout choice below affects the printed page only. */}
-          <div className="grid gap-4 py-1 sm:grid-cols-2">{sheetNodes}</div>
+      {/* Paper layout picker — radios, 44px targets, honest hints (shared
+          RadioCardGroup, print-shell UI-003) */}
+      <RadioCardGroup
+        ariaLabel={t("print.layoutLabel")}
+        value={layout}
+        onChange={setLayout}
+        options={[
+          { value: "two", label: t("print.layoutTwo"), hint: t("print.layoutTwoHint") },
+          { value: "one", label: t("print.layoutOne"), hint: t("print.layoutOneHint") },
+        ]}
+      />
 
-          {/* Paper layout picker — radios, 44px targets, honest hints */}
-          <div
-            role="radiogroup"
-            aria-label={t("print.layoutLabel")}
-            className="grid grid-cols-2 gap-2"
-          >
-            {([
-              { value: "two", label: t("print.layoutTwo"), hint: t("print.layoutTwoHint") },
-              { value: "one", label: t("print.layoutOne"), hint: t("print.layoutOneHint") },
-            ] as const).map((opt) => {
-              const selected = layout === opt.value;
-              return (
-                <button
-                  key={opt.value}
-                  type="button"
-                  role="radio"
-                  aria-checked={selected}
-                  onClick={() => setLayout(opt.value)}
-                  className={cn(
-                    "min-h-11 rounded-xl border p-2.5 text-start transition-[border-color,background-color,box-shadow] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
-                    selected
-                      ? "border-primary/60 bg-accent/60 shadow-sm ring-1 ring-primary"
-                      : "bg-card hover:border-primary/40 hover:bg-accent/30"
-                  )}
-                >
-                  <span className="flex items-center gap-1.5 text-sm font-semibold">
-                    {selected && <Check className="size-3.5 shrink-0 text-primary" aria-hidden />}
-                    {opt.label}
-                  </span>
-                  <span className="mt-0.5 block text-[11px] leading-snug text-muted-foreground">
-                    {opt.hint}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-
-          {/* QR language picker (round 46) — the posters' round-45 choice,
-              now for the per-round slips: which language a scanned slip's QR
-              opens the venue in. Shared kit with the posters dialog. */}
-          <QrLangPicker ns="print" value={qrLang} onChange={setQrLang} />
-        </DialogContent>
-      </Dialog>
-
-      {/* Print output — body-level portal, the only thing on the paper.
-          The wrapper div carries the layout class; globals.css turns it into
-          a two-column grid on paper (1-up just stacks, the default). */}
-      {createPortal(
-        <div className={layout === "two" ? "print-grid-2" : undefined}>{sheetNodes}</div>,
-        getPrintHost()
-      )}
-    </>
+      {/* QR language picker (round 46) — the posters' round-45 choice,
+          now for the per-round slips: which language a scanned slip's QR
+          opens the venue in. Shared kit with the posters dialog. */}
+      <QrLangPicker ns="print" value={qrLang} onChange={setQrLang} />
+    </PrintDialog>
   );
 }
 
@@ -321,28 +257,20 @@ function TableSlip({
   const bothReady = qrLang === "both" && qrEs !== null && qrEn !== null;
 
   return (
-    <div
-      className="print-slip rounded-xl border-2 border-zinc-800 bg-white p-4 text-zinc-900 shadow-sm print:rounded-none print:border-zinc-400 print:shadow-none"
-      aria-label={t("print.slipTable", { n: pairing.tableNumber })}
-    >
+    <PaperSheet kind="slip" ariaLabel={t("print.slipTable", { n: pairing.tableNumber })}>
       {/* Slip header: event identity + table number */}
-      <div className="flex items-start justify-between gap-3 border-b-2 border-zinc-800 pb-2.5 print:border-zinc-400">
-        <div className="min-w-0">
-          <p className="truncate text-[11px] font-bold uppercase tracking-widest text-zinc-500">
-            {event.name}
-          </p>
-          <p className="mt-0.5 flex items-center gap-1.5 text-sm font-semibold">
-            <Gamepad2 className="size-3.5 shrink-0 text-zinc-500" aria-hidden />
-            <span className="truncate">{t("print.slipGame", { game: event.gameName })}</span>
-          </p>
-        </div>
-        <div className="flex shrink-0 items-center gap-1.5 rounded-md bg-zinc-900 px-2.5 py-1.5 text-white">
-          <Hash className="size-3.5" aria-hidden />
-          <span className="text-sm font-bold tabular-nums">
-            {t("print.slipTable", { n: pairing.tableNumber })}
-          </span>
-        </div>
-      </div>
+      <PaperEventHeader
+        event={event}
+        gameLabel={t("print.slipGame", { game: event.gameName })}
+        right={
+          <div className="flex shrink-0 items-center gap-1.5 rounded-md bg-zinc-900 px-2.5 py-1.5 text-white">
+            <Hash className="size-3.5" aria-hidden />
+            <span className="text-sm font-bold tabular-nums">
+              {t("print.slipTable", { n: pairing.tableNumber })}
+            </span>
+          </div>
+        }
+      />
 
       <div className="flex items-center justify-between gap-2 pt-2.5">
         <p className="text-sm font-bold">{roundTitle}</p>
@@ -439,10 +367,7 @@ function TableSlip({
             </p>
           </div>
         ) : (
-          <div className="flex shrink-0 items-center gap-1 rounded border border-zinc-300 px-1.5 py-0.5 text-[9px] font-semibold tracking-widest text-zinc-500">
-            <Bookmark className="size-3" aria-hidden />
-            {event.eventCode}
-          </div>
+          <EventCodeChip code={event.eventCode} />
         )}
       </div>
       <p className="mt-1.5 text-[9px] leading-tight text-zinc-400">
@@ -450,7 +375,7 @@ function TableSlip({
         {byeNote && <span className="whitespace-nowrap"> · {byeNote}</span>}
         <span className="whitespace-nowrap"> · {t("print.generatedAt", { date: generatedAt })}</span>
       </p>
-    </div>
+    </PaperSheet>
   );
 }
 
@@ -494,25 +419,18 @@ function ByeSlip({
   const bothReady = qrLang === "both" && qrEs !== null && qrEn !== null;
 
   return (
-    <div
-      className="print-slip rounded-xl border-2 border-dashed border-zinc-800 bg-white p-4 text-zinc-900 shadow-sm print:rounded-none print:border-zinc-400 print:shadow-none"
-      aria-label={t("print.slipByeTitle")}
-    >
+    <PaperSheet kind="slip" dashed ariaLabel={t("print.slipByeTitle")}>
       {/* Slip header: event identity + BYE badge */}
-      <div className="flex items-start justify-between gap-3 border-b-2 border-dashed border-zinc-800 pb-2.5 print:border-zinc-400">
-        <div className="min-w-0">
-          <p className="truncate text-[11px] font-bold uppercase tracking-widest text-zinc-500">
-            {event.name}
-          </p>
-          <p className="mt-0.5 flex items-center gap-1.5 text-sm font-semibold">
-            <Gamepad2 className="size-3.5 shrink-0 text-zinc-500" aria-hidden />
-            <span className="truncate">{t("print.slipGame", { game: event.gameName })}</span>
-          </p>
-        </div>
-        <div className="shrink-0 rounded-md bg-zinc-900 px-2.5 py-1.5 text-white">
-          <span className="text-sm font-bold tracking-wider">BYE</span>
-        </div>
-      </div>
+      <PaperEventHeader
+        event={event}
+        dashed
+        gameLabel={t("print.slipGame", { game: event.gameName })}
+        right={
+          <div className="shrink-0 rounded-md bg-zinc-900 px-2.5 py-1.5 text-white">
+            <span className="text-sm font-bold tracking-wider">BYE</span>
+          </div>
+        }
+      />
 
       <div className="flex items-center justify-between gap-2 pt-2.5">
         <p className="text-sm font-bold">{roundTitle}</p>
@@ -587,15 +505,12 @@ function ByeSlip({
             </p>
           </div>
         ) : (
-          <div className="flex shrink-0 items-center gap-1 rounded border border-zinc-300 px-1.5 py-0.5 text-[9px] font-semibold tracking-widest text-zinc-500">
-            <Bookmark className="size-3" aria-hidden />
-            {event.eventCode}
-          </div>
+          <EventCodeChip code={event.eventCode} />
         )}
       </div>
       <p className="mt-1.5 text-[9px] leading-tight text-zinc-400">
         <span className="whitespace-nowrap"> · {t("print.generatedAt", { date: generatedAt })}</span>
       </p>
-    </div>
+    </PaperSheet>
   );
 }

@@ -16,24 +16,16 @@
 // (same per-pool print philosophy as the R72/R73 sheets); mixed seats fall
 // to the open-pool section, exactly like the app's own grouping rule.
 //
-// Paper follows the house print pattern: body-level portal into .print-root
-// (@media print in globals.css hides everything but the portal), always
-// light colors — the preview imitates the paper it will become.
+// Paper follows the house print pattern (print-shell, UI-003): the dialog
+// frame + body-level portal into .print-root (@media print in globals.css
+// hides everything but the portal) come from the shared PrintDialog, and the
+// sheet root from PaperSheet — always light colors, the preview imitates the
+// paper it will become.
 
 import { useMemo } from "react";
-import { createPortal } from "react-dom";
-import { Check, Printer } from "lucide-react";
+import { Check } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { getPrintHost } from "@/components/tournament/print-host";
+import { PaperSheet, PrintDialog, useGeneratedAt } from "@/components/tournament/print-shell";
 import { useI18n } from "@/lib/i18n";
 import type { ApiEventDetail, ApiRound } from "@/lib/tournament/client";
 import type { ApiPairing } from "@/lib/tournament/serialize";
@@ -78,7 +70,7 @@ function buildSections(event: ApiEventDetail): BracketSection[] {
 }
 
 export function PrintBracketDialog({ event, onClose }: { event: ApiEventDetail; onClose: () => void }) {
-  const { t, lang } = useI18n();
+  const { t } = useI18n();
   const sections = useMemo(() => buildSections(event), [event]);
   const elimCount = sections[0]?.rounds.length ?? 0;
   // The headline cut comes from the FIRST elim round (the one that seeded the
@@ -88,55 +80,31 @@ export function PrintBracketDialog({ event, onClose }: { event: ApiEventDetail; 
     (n, s) => n + s.rounds.reduce((m, c) => m + c.matches.filter((x) => !x.isBye).length, 0),
     0
   );
-  const generatedAt = useMemo(
-    () =>
-      new Intl.DateTimeFormat(lang === "es" ? "es-AR" : "en-US", {
-        dateStyle: "medium",
-        timeStyle: "short",
-      }).format(new Date()),
-    [lang]
-  );
+  const generatedAt = useGeneratedAt();
 
   const sheetNode = <BracketSheet event={event} sections={sections} cutSize={cutSize} generatedAt={generatedAt} />;
 
   return (
-    <>
-      <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
-        <DialogContent
-          className="max-h-[90vh] overflow-y-auto scroll-slim sm:max-w-3xl print:hidden"
-          pinnedFooter={
-            <DialogFooter className="gap-2">
-              <Button variant="outline" className="min-h-11" onClick={onClose}>
-                {t("common.cancel")}
-              </Button>
-              <Button className="min-h-11 gap-2" onClick={() => window.print()}>
-                <Printer className="size-4" aria-hidden />
-                {t("print.printButton")}
-              </Button>
-            </DialogFooter>
-          }
-        >
-          <DialogHeader>
-            <DialogTitle>{t("printBracket.title")}</DialogTitle>
-            <DialogDescription>
-              {t("printBracket.desc")}{" "}
-              <span className="font-medium text-foreground">
-                {t("printBracket.matchesCount", { count: matchCount, rounds: elimCount })}
-              </span>
-            </DialogDescription>
-          </DialogHeader>
-          {/* Paper preview (screen only) — the sheet is wide (one column per
-              elim round), so the preview scrolls horizontally instead of
-              squeezing the cards into confetti. */}
-          <div className="overflow-x-auto scroll-slim rounded-xl border bg-muted/30 p-3">
-            <div className="min-w-[34rem]">{sheetNode}</div>
-          </div>
-        </DialogContent>
-      </Dialog>
-
-      {/* Print output — body-level portal, the only thing on the paper. */}
-      {createPortal(sheetNode, getPrintHost())}
-    </>
+    <PrintDialog
+      title={t("printBracket.title")}
+      description={
+        <>
+          {t("printBracket.desc")}{" "}
+          <span className="font-medium text-foreground">
+            {t("printBracket.matchesCount", { count: matchCount, rounds: elimCount })}
+          </span>
+        </>
+      }
+      paper={sheetNode}
+      onClose={onClose}
+    >
+      {/* Paper preview (screen only) — the sheet is wide (one column per
+          elim round), so the preview scrolls horizontally instead of
+          squeezing the cards into confetti. */}
+      <div className="overflow-x-auto scroll-slim rounded-xl border bg-muted/30 p-3">
+        <div className="min-w-[34rem]">{sheetNode}</div>
+      </div>
+    </PrintDialog>
   );
 }
 
@@ -157,10 +125,7 @@ function BracketSheet({
   const hasPools = sections.length > 1 || sections[0]?.key !== "";
 
   return (
-    <div
-      className="rounded-xl border-2 border-zinc-800 bg-white p-5 text-zinc-900 shadow-sm print:rounded-none print:border-zinc-400 print:shadow-none"
-      aria-label={t("printBracket.sheetAria")}
-    >
+    <PaperSheet kind="plain" ariaLabel={t("printBracket.sheetAria")}>
       {/* Sheet header: event identity + what this bracket is */}
       <div className="flex flex-wrap items-start justify-between gap-3 border-b-2 border-zinc-800 pb-2.5 print:border-zinc-400">
         <div>
@@ -236,7 +201,7 @@ function BracketSheet({
         <p>{t("printBracket.legend")}</p>
         <p className="font-mono">{event.eventCode}</p>
       </div>
-    </div>
+    </PaperSheet>
   );
 }
 

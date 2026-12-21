@@ -9,23 +9,21 @@
 // sheet always renders light (paper look) in both themes.
 
 import { useCallback, useMemo, useState } from "react";
-import { createPortal } from "react-dom";
-import { Bookmark, Check, Printer, Trophy, Users } from "lucide-react";
+import { Trophy, Users } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { getPrintHost } from "@/components/tournament/print-host";
+  EventCodeChip,
+  PaperMovementBadge,
+  PaperSheet,
+  PrintDialog,
+  RadioCardGroup,
+  stackedSheetClass,
+  useGeneratedAt,
+  useScoringProvenance,
+} from "@/components/tournament/print-shell";
 import { useI18n } from "@/lib/i18n";
-import type { ApiEventDetail } from "@/lib/tournament/client";
-import type { StandingsResponse } from "@/lib/tournament/client";
-import type { Movement, MovementResult } from "@/lib/tournament/movement";
+import type { ApiEventDetail, StandingsResponse } from "@/lib/tournament/client";
+import type { MovementResult } from "@/lib/tournament/movement";
 import { cn } from "@/lib/utils";
 
 export function PrintStandingsDialog({
@@ -52,7 +50,7 @@ export function PrintStandingsDialog({
   trendMax?: number;
   onClose: () => void;
 }) {
-  const { t, lang } = useI18n();
+  const { t } = useI18n();
   // Dropped players are hidden by default — a posted sheet should list who
   // can still win. Including them is one honest toggle away.
   const [includeDropped, setIncludeDropped] = useState(false);
@@ -93,14 +91,7 @@ export function PrintStandingsDialog({
   const hasTrends = !!trends && [...trends.values()].some((s) => s.length > 0);
 
   // Date is computed once per dialog open (provenance, not a live clock).
-  const generatedAt = useMemo(
-    () =>
-      new Intl.DateTimeFormat(lang === "es" ? "es-AR" : "en-US", {
-        dateStyle: "medium",
-        timeStyle: "short",
-      }).format(new Date()),
-    [lang]
-  );
+  const generatedAt = useGeneratedAt();
 
   const sheetNode =
     activeScope === "pools" ? (
@@ -108,7 +99,7 @@ export function PrintStandingsDialog({
       // each list intact for its corner of the room.
       <>
         {poolSheets.map(({ key, rows: poolRows }, i) => (
-          <div key={key || "open"} className={cn(i > 0 && "print:break-before-page", i > 0 && "mt-4 print:mt-0")}>
+          <div key={key || "open"} className={stackedSheetClass(i)}>
             <StandingsSheet
               event={event}
               rows={poolRows}
@@ -141,83 +132,44 @@ export function PrintStandingsDialog({
     );
 
   return (
-    <>
-      <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
-        {/* Print action PINNED: the sheet preview + column toggles scroll,
-            Cancel/Print stay on the frame. */}
-        <DialogContent
-          className="max-h-[90vh] overflow-y-auto scroll-slim sm:max-w-2xl print:hidden"
-          pinnedFooter={
-            <DialogFooter className="gap-2">
-              <Button variant="outline" className="min-h-11" onClick={onClose}>
-                {t("common.cancel")}
-              </Button>
-              <Button className="min-h-11 gap-2" onClick={() => window.print()} disabled={rowsCount === 0}>
-                <Printer className="size-4" aria-hidden />
-                {t("print.printButton")}
-              </Button>
-            </DialogFooter>
-          }
-        >
-          <DialogHeader>
-            <DialogTitle>{t("printStandings.title")}</DialogTitle>
-            <DialogDescription>
-              {t("printStandings.desc")}{" "}
-              <span className="font-medium text-foreground">
-                {activeScope === "pools"
-                  ? t("printStandings.poolsCount", { count: poolSheets.length, rows: rowsCount })
-                  : t("printStandings.rowsCount", { count: rowsCount })}
-              </span>
-              {rowsCount === 0 && (
-                <span className="block text-amber-700 dark:text-amber-400">
-                  {t("printStandings.emptyNote")}
-                </span>
-              )}
-            </DialogDescription>
-          </DialogHeader>
-
-          {/* Paper preview (screen only) — the sheet(s), exactly as printed */}
-          <div className="py-1">{sheetNode}</div>
-
-          {/* R72 scope picker — only when the event actually has pools.
-              Same 44px radio pattern as the paper-layout picker on slips. */}
-          {hasPools && (
-            <div
-              role="radiogroup"
-              aria-label={t("printStandings.scopeAria")}
-              className="grid grid-cols-2 gap-2"
-            >
-              {([
-                { value: "pools", label: t("printStandings.scopePools"), hint: t("printStandings.scopePoolsHint") },
-                { value: "global", label: t("printStandings.scopeGlobal"), hint: t("printStandings.scopeGlobalHint") },
-              ] as const).map((opt) => {
-                const selected = activeScope === opt.value;
-                return (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    role="radio"
-                    aria-checked={selected}
-                    onClick={() => setScope(opt.value)}
-                    className={cn(
-                      "min-h-11 rounded-xl border p-2.5 text-start transition-[border-color,background-color,box-shadow] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
-                      selected
-                        ? "border-primary/60 bg-accent/60 shadow-sm ring-1 ring-primary"
-                        : "bg-card hover:border-primary/40 hover:bg-accent/30"
-                    )}
-                  >
-                    <span className="flex items-center gap-1.5 text-sm font-semibold">
-                      {selected && <Check className="size-3.5 shrink-0 text-primary" aria-hidden />}
-                      {opt.label}
-                    </span>
-                    <span className="mt-0.5 block text-[11px] leading-snug text-muted-foreground">
-                      {opt.hint}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
+    <PrintDialog
+      title={t("printStandings.title")}
+      description={
+        <>
+          {t("printStandings.desc")}{" "}
+          <span className="font-medium text-foreground">
+            {activeScope === "pools"
+              ? t("printStandings.poolsCount", { count: poolSheets.length, rows: rowsCount })
+              : t("printStandings.rowsCount", { count: rowsCount })}
+          </span>
+          {rowsCount === 0 && (
+            <span className="block text-amber-700 dark:text-amber-400">
+              {t("printStandings.emptyNote")}
+            </span>
           )}
+        </>
+      }
+      paper={sheetNode}
+      maxWidth="2xl"
+      printDisabled={rowsCount === 0}
+      onClose={onClose}
+    >
+      {/* Paper preview (screen only) — the sheet(s), exactly as printed */}
+      <div className="py-1">{sheetNode}</div>
+
+      {/* R72 scope picker — only when the event actually has pools.
+          Shared RadioCardGroup (print-shell, UI-003), 44px targets. */}
+      {hasPools && (
+        <RadioCardGroup
+          ariaLabel={t("printStandings.scopeAria")}
+          value={activeScope}
+          onChange={setScope}
+          options={[
+            { value: "pools", label: t("printStandings.scopePools"), hint: t("printStandings.scopePoolsHint") },
+            { value: "global", label: t("printStandings.scopeGlobal"), hint: t("printStandings.scopeGlobalHint") },
+          ]}
+        />
+      )}
 
           {/* Scope toggle: dropped players in or out — 44px target, honest hint */}
           <button
@@ -258,63 +210,12 @@ export function PrintStandingsDialog({
               )}
             </span>
           </button>
-        </DialogContent>
-      </Dialog>
-
-      {/* Print output — body-level portal, the only thing on the paper. */}
-      {createPortal(sheetNode, getPrintHost())}
-    </>
+    </PrintDialog>
   );
 }
 
-/** The paper's Δ cell (round 39): same glyphs as the on-screen badges, but
- *  print-safe — shape carries the meaning even on a grey-scale printer.
- *  Screen preview only: titles/sr-only reuse the standings movement strings
- *  so the preview is as accessible as the live table. */
-function SheetMovementBadge({
-  m,
-  snapshotRound,
-  latestRound,
-}: {
-  m: Movement;
-  snapshotRound: number;
-  latestRound: number;
-}) {
-  const { t } = useI18n();
-  if (m.kind === "new") {
-    return (
-      <span title={t("standings.movementDebutTitle", { round: latestRound })}>
-        <span aria-hidden className="font-bold text-amber-700">{t("standings.movementNew")}</span>
-        <span className="sr-only">{t("standings.movementDebutAria", { name: "", round: latestRound })}</span>
-      </span>
-    );
-  }
-  if (m.kind === "same") {
-    return (
-      <span
-        title={t("standings.movementSameTitle", { rank: m.prevRank ?? 0, round: snapshotRound })}
-        className="text-zinc-400"
-        aria-hidden
-      >
-        ·
-      </span>
-    );
-  }
-  const up = m.kind === "up";
-  return (
-    <span
-      title={t("standings.movementTitle", { rank: m.prevRank ?? 0, round: snapshotRound })}
-      className={cn("tabular-nums font-bold", up ? "text-emerald-700" : "text-red-700")}
-    >
-      <span aria-hidden>{up ? "▲" : "▼"}{Math.abs(m.delta)}</span>
-      <span className="sr-only">
-        {up
-          ? t("standings.movementUpAria", { name: "", n: m.delta, rank: m.prevRank ?? 0, round: snapshotRound })
-          : t("standings.movementDownAria", { name: "", n: Math.abs(m.delta), rank: m.prevRank ?? 0, round: snapshotRound })}
-      </span>
-    </span>
-  );
-}
+/** The paper's Δ cell (round 39) lives in the shared print shell now
+ *  (PaperMovementBadge, UI-003) — one copy for both standings papers. */
 
 /** The paper's sparkline cell (round 41): the on-screen trend story in
  *  monochrome — one polyline + an end dot on the current total, no gradient
@@ -388,63 +289,13 @@ function StandingsSheet({
     : t("printStandings.noRoundsYet");
 
   const rules = event.scoringRules;
-  // All configured tiebreakers in order (any of the six), with the tied-
-  // placement policy called out — the paper is the provenance record.
-  const tiebreakers = rules.tiebreakers.filter(
-    (tb, idx, arr) => arr.indexOf(tb) === idx
-  );
-  const TB_LABEL: Record<string, string> = {
-    wins: t("printStandings.tiebreakWins"),
-    gamePoints: t("printStandings.tiebreakGamePoints"),
-    tablePoints: t("printStandings.tiebreakTablePoints"),
-    tiebreakPoints: t("printStandings.tiebreakTiebreakPoints"),
-    headToHead: t("printStandings.tiebreakHeadToHead"),
-    margin: t("printStandings.tiebreakMargin"),
-    buchholz: t("printStandings.tiebreakBuchholz"),
-    tableStrength: t("printStandings.tiebreakTableStrength"),
-    bestPlacement: t("printStandings.tiebreakBestPlacement"),
-    dropWorstRound: t("printStandings.tiebreakDropWorst"),
-  };
-  const byeLabel =
-    rules.byeAwardMode === "average"
-      ? t("printStandings.byeAvgLabel")
-      : t("printStandings.byePtsLabel", { n: rules.byePoints });
-  const scoringLine = t("printStandings.scoringLine", {
-    points: rules.placementPoints.join("/"),
-    bye: byeLabel,
-    tbs:
-      tiebreakers.length > 0
-        ? tiebreakers.map((tb) => TB_LABEL[tb] ?? tb).join(", ")
-        : t("rules.tbNone"),
-  });
-  // Formula provenance: printed totals must be explainable on paper. When a
-  // component doesn't count, the sheet says what the Points column sums.
-  const comps = rules.components;
-  const formulaLine =
-    !comps || (comps.position && comps.game && comps.bonus)
-      ? null
-      : t("rules.formula", {
-          parts: (
-            [
-              [comps.position, t("rules.partPosition")],
-              [comps.game, t("rules.partGame")],
-              [comps.bonus, t("rules.partBonus")],
-            ] as Array<[boolean, string]>
-          )
-            .filter(([on]) => on)
-            .map(([, label]) => label)
-            .join(" + "),
-        });
-  const policyLine =
-    rules.tiedPlacementPolicy === "split"
-      ? t("printStandings.policySplit")
-      : t("printStandings.policyEach");
+  // Scoring provenance lines (shared with the venue sheet — print-shell, UI-003):
+  // tiebreakers in order, BYE award, point formula when a component is off,
+  // tied-placement policy — the paper is the provenance record.
+  const { scoringLine, formulaLine, policyLine } = useScoringProvenance(rules);
 
   return (
-    <div
-      className="print-sheet rounded-xl border-2 border-zinc-800 bg-white p-5 text-zinc-900 shadow-sm print:rounded-none print:border-zinc-400 print:p-0 print:shadow-none"
-      aria-label={t("printStandings.sheetAria")}
-    >
+    <PaperSheet kind="sheet" ariaLabel={t("printStandings.sheetAria")}>
       {/* Sheet header: event identity + provenance */}
       <div className="flex items-start justify-between gap-3 border-b-2 border-zinc-800 pb-3 print:border-zinc-400">
         <div className="min-w-0">
@@ -459,10 +310,7 @@ function StandingsSheet({
             {subtitle} · {t("print.generatedAt", { date: generatedAt })}
           </p>
         </div>
-        <div className="flex shrink-0 items-center gap-1 rounded border border-zinc-300 px-1.5 py-0.5 text-[9px] font-semibold tracking-widest text-zinc-500">
-          <Bookmark className="size-3" aria-hidden />
-          {event.eventCode}
-        </div>
+        <EventCodeChip code={event.eventCode} />
       </div>
 
       {/* R72: pool strip — only on per-pool sheets. Amber reads as "this is
@@ -532,7 +380,7 @@ function StandingsSheet({
                     const m = movement.map.get(row.playerId);
                     if (!m) return <span className="text-zinc-300" aria-hidden>–</span>;
                     return (
-                      <SheetMovementBadge
+                      <PaperMovementBadge
                         m={m}
                         snapshotRound={movement.snapshotRound}
                         latestRound={movement.latestRound}
@@ -573,6 +421,6 @@ function StandingsSheet({
         {hiddenCount > 0 && <p>{t("printStandings.droppedHidden", { count: hiddenCount })}</p>}
         {includeDropped && includesDroppedResults && <p>{t("standings.includesDropped")}</p>}
       </div>
-    </div>
+    </PaperSheet>
   );
 }

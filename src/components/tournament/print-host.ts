@@ -1,5 +1,6 @@
-// Shared body-level print host (round 11): both the table-slips dialog and
-// the standings sheet render their paper output through this singleton div,
+// Shared body-level print host (round 11; framed by print-shell's PrintDialog
+// since UI-003): every paper surface (table slips, BYE slip, posters, bracket,
+// standings sheets) renders its paper output through this singleton div,
 // a DIRECT child of <body>. The @media print rules in globals.css key off
 // that position and hide every other direct child of <body>, so the paper
 // output is exactly what a dialog portals in — deterministic display-based

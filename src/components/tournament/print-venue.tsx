@@ -2,30 +2,28 @@
 
 // Venue standings print (round 12): the public screen gets the same print
 // pipeline as the organizer's sheet. Prints through the shared body-level
-// portal (.print-root in print-host.ts): @media print in globals.css hides
-// every direct child of <body> except the portal. The sheet always renders
-// light (paper look) in both themes.
+// portal (.print-root in print-host.ts, framed by print-shell's PrintDialog
+// since UI-003): @media print in globals.css hides every direct child of
+// <body> except the portal. The sheet always renders light (paper look) in
+// both themes.
 //
 // R73 pools: the venue screen promises each pool its own podium — the poster
 // must keep that promise on paper. A pooled night prints ONE SHEET PER POOL
 // (amber strip, page-break between pools) so Group A's list lands at Group
 // A's corner; ungrouped events keep the classic single board, byte-for-byte.
 
-import { useEffect, useMemo, useState } from "react";
-import { createPortal } from "react-dom";
-import QRCode from "qrcode";
-import { Bookmark, MonitorSpeaker, Printer, Trophy, Users } from "lucide-react";
+import { MonitorSpeaker, Trophy, Users } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { getPrintHost } from "@/components/tournament/print-host";
+  EventCodeChip,
+  PaperMovementBadge,
+  PaperSheet,
+  PrintDialog,
+  stackedSheetClass,
+  useGeneratedAt,
+  useScoringProvenance,
+} from "@/components/tournament/print-shell";
+import { useQrDataUrl } from "@/components/tournament/print-qr";
 import { useI18n } from "@/lib/i18n";
 import type { ShareViewResponse } from "@/lib/tournament/client";
 import type { Movement, MovementPayload } from "@/lib/tournament/movement";
@@ -62,42 +60,24 @@ export function VenuePrintDialog({
   // back to the live screen. Uses the organizer's configured public origin
   // when set — the screen device itself often sits on an address phones
   // can't reach, which is exactly the dead-poster failure mode.
+  // ?lang= rides on the printed QR (round 41): a scanned sheet opens the
+  // venue in the language the organizer printed it in — transiently.
+  // Generation runs through the shared useQrDataUrl hook (print-qr, UI-003)
+  // — same cancellable algorithm this file used to inline.
   const scanOrigin =
     typeof window !== "undefined" ? data.event.publicBaseUrl || window.location.origin : "";
-  const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
-  useEffect(() => {
-    if (!scanOrigin) return;
-    // ?lang= rides on the printed QR (round 41): a scanned sheet opens the
-    // venue in the language the organizer printed it in — transiently.
-    const url = `${scanOrigin}/#/share/${data.event.eventCode}?lang=${lang}`;
-    let cancelled = false;
-    QRCode.toDataURL(url, {
-      width: 240,
-      margin: 1,
-      color: { dark: "#18181b", light: "#ffffff" },
-      errorCorrectionLevel: "M",
-    })
-      .then((d) => !cancelled && setQrDataUrl(d))
-      .catch(() => !cancelled && setQrDataUrl(null));
-    return () => {
-      cancelled = true;
-    };
-  }, [scanOrigin, data.event.eventCode, lang]);
+  const scanUrl = scanOrigin
+    ? `${scanOrigin}/#/share/${data.event.eventCode}?lang=${lang}`
+    : "";
+  const qrDataUrl = useQrDataUrl(scanUrl, 240);
 
   // Date computed once per dialog open (provenance, not a live clock).
-  const generatedAt = useMemo(
-    () =>
-      new Intl.DateTimeFormat(lang === "es" ? "es-AR" : "en-US", {
-        dateStyle: "medium",
-        timeStyle: "short",
-      }).format(new Date()),
-    [lang]
-  );
+  const generatedAt = useGeneratedAt();
 
   const sheetNode = (
     <>
       {sheets.map(({ key, rows: sheetRows }, i) => (
-        <div key={key || "global"} className={cn(i > 0 && "print:break-before-page", i > 0 && "mt-4 print:mt-0")}>
+        <div key={key || "global"} className={stackedSheetClass(i)}>
           <VenueStandingsSheet
             data={data}
             rows={sheetRows}
@@ -105,7 +85,7 @@ export function VenuePrintDialog({
             movement={movementFor(key)}
             generatedAt={generatedAt}
             qrDataUrl={qrDataUrl}
-            scanUrl={scanOrigin ? `${scanOrigin}/#/share/${data.event.eventCode}?lang=${lang}` : ""}
+            scanUrl={scanUrl}
           />
         </div>
       ))}
@@ -113,43 +93,26 @@ export function VenuePrintDialog({
   );
 
   return (
-    <>
-      <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
-        {/* Print action PINNED: the sheet preview scrolls, Cancel/Print stay on the frame. */}
-        <DialogContent
-          className="max-h-[90vh] overflow-y-auto scroll-slim sm:max-w-2xl print:hidden"
-          pinnedFooter={
-            <DialogFooter className="gap-2">
-              <Button variant="outline" className="min-h-11" onClick={onClose}>
-                {t("common.cancel")}
-              </Button>
-              <Button className="min-h-11 gap-2" onClick={() => window.print()} disabled={rowsCount === 0}>
-                <Printer className="size-4" aria-hidden />
-                {t("print.printButton")}
-              </Button>
-            </DialogFooter>
-          }
-        >
-          <DialogHeader>
-            <DialogTitle>{t("printStandings.title")}</DialogTitle>
-            <DialogDescription>
-              {t("printVenue.desc")}{" "}
-              <span className="font-medium text-foreground">
-                {pools
-                  ? t("printStandings.poolsCount", { count: pools.length, rows: rowsCount })
-                  : t("printStandings.rowsCount", { count: rowsCount })}
-              </span>
-            </DialogDescription>
-          </DialogHeader>
-
-          {/* Paper preview (screen only) — the sheet, exactly as it prints */}
-          <div className="py-1">{sheetNode}</div>
-        </DialogContent>
-      </Dialog>
-
-      {/* Print output — body-level portal, the only thing on the paper. */}
-      {createPortal(sheetNode, getPrintHost())}
-    </>
+    <PrintDialog
+      title={t("printStandings.title")}
+      description={
+        <>
+          {t("printVenue.desc")}{" "}
+          <span className="font-medium text-foreground">
+            {pools
+              ? t("printStandings.poolsCount", { count: pools.length, rows: rowsCount })
+              : t("printStandings.rowsCount", { count: rowsCount })}
+          </span>
+        </>
+      }
+      paper={sheetNode}
+      maxWidth="2xl"
+      printDisabled={rowsCount === 0}
+      onClose={onClose}
+    >
+      {/* Paper preview (screen only) — the sheet, exactly as it prints */}
+      <div className="py-1">{sheetNode}</div>
+    </PrintDialog>
   );
 }
 
@@ -181,45 +144,13 @@ function VenueStandingsSheet({
       : t("printStandings.noRoundsYet");
 
   const rules = data.scoringRules;
-  // All configured tiebreakers in order (any of the six) + the tied-placement
-  // policy — the paper is the provenance record, same as the organizer sheet.
-  const tiebreakers = rules.tiebreakers.filter(
-    (tb, idx, arr) => arr.indexOf(tb) === idx
-  );
-  const TB_LABEL: Record<string, string> = {
-    wins: t("printStandings.tiebreakWins"),
-    gamePoints: t("printStandings.tiebreakGamePoints"),
-    tablePoints: t("printStandings.tiebreakTablePoints"),
-    tiebreakPoints: t("printStandings.tiebreakTiebreakPoints"),
-    headToHead: t("printStandings.tiebreakHeadToHead"),
-    margin: t("printStandings.tiebreakMargin"),
-    buchholz: t("printStandings.tiebreakBuchholz"),
-    tableStrength: t("printStandings.tiebreakTableStrength"),
-    bestPlacement: t("printStandings.tiebreakBestPlacement"),
-    dropWorstRound: t("printStandings.tiebreakDropWorst"),
-  };
-  const byeLabel =
-    rules.byeAwardMode === "average"
-      ? t("printStandings.byeAvgLabel")
-      : t("printStandings.byePtsLabel", { n: rules.byePoints });
-  const scoringLine = t("printStandings.scoringLine", {
-    points: rules.placementPoints.join("/"),
-    bye: byeLabel,
-    tbs:
-      tiebreakers.length > 0
-        ? tiebreakers.map((tb) => TB_LABEL[tb] ?? tb).join(", ")
-        : t("rules.tbNone"),
-  });
-  const policyLine =
-    rules.tiedPlacementPolicy === "split"
-      ? t("printStandings.policySplit")
-      : t("printStandings.policyEach");
+  // Scoring provenance lines — shared with the organizer's sheet
+  // (print-shell, UI-003): tiebreakers in order, BYE award, tied-placement
+  // policy. The paper is the provenance record, same as the organizer sheet.
+  const { scoringLine, policyLine } = useScoringProvenance(rules);
 
   return (
-    <div
-      className="print-sheet rounded-xl border-2 border-zinc-800 bg-white p-5 text-zinc-900 shadow-sm print:rounded-none print:border-zinc-400 print:p-0 print:shadow-none"
-      aria-label={t("printStandings.sheetAria")}
-    >
+    <PaperSheet kind="sheet" ariaLabel={t("printStandings.sheetAria")}>
       {/* Sheet header: event identity + provenance */}
       <div className="flex items-start justify-between gap-3 border-b-2 border-zinc-800 pb-3 print:border-zinc-400">
         <div className="min-w-0">
@@ -234,10 +165,7 @@ function VenueStandingsSheet({
             {subtitle} · {t("print.generatedAt", { date: generatedAt })}
           </p>
         </div>
-        <div className="flex shrink-0 items-center gap-1 rounded border border-zinc-300 px-1.5 py-0.5 text-[9px] font-semibold tracking-widest text-zinc-500">
-          <Bookmark className="size-3" aria-hidden />
-          {data.event.eventCode}
-        </div>
+        <EventCodeChip code={data.event.eventCode} />
       </div>
 
       {/* R73: pool strip — only on per-pool sheets. Amber reads as "this is
@@ -294,7 +222,7 @@ function VenueStandingsSheet({
                 <td className="px-1 py-1.5 text-center text-[11px]">
                   {(() => {
                     const m: Movement | undefined = movement.map[row.playerId];
-                    return m ? <VenueSheetMovementBadge m={m} snapshotRound={movement.snapshotRound} latestRound={movement.latestRound} /> : null;
+                    return m ? <PaperMovementBadge m={m} snapshotRound={movement.snapshotRound} latestRound={movement.latestRound} /> : null;
                   })()}
                 </td>
               )}
@@ -341,58 +269,10 @@ function VenueStandingsSheet({
           {t("printVenue.mirrorNote")}
         </p>
       </div>
-    </div>
+    </PaperSheet>
   );
 }
 
-/** Paper Δ cell (R78): same monochrome-safe language as the organizer sheet —
- *  bold ▲/▼ for movers, amber NEW for debuts, a faint dot for held rank.
- *  Screen-preview-only titles/sr-only reuse the standings movement strings,
- *  so the preview is as accessible as the live table. */
-function VenueSheetMovementBadge({
-  m,
-  snapshotRound,
-  latestRound,
-}: {
-  m: Movement;
-  snapshotRound: number;
-  latestRound: number;
-}) {
-  const { t } = useI18n();
-  if (m.kind === "new") {
-    return (
-      <span title={t("standings.movementDebutTitle", { round: latestRound })}>
-        <span aria-hidden className="font-bold text-amber-700">{t("standings.movementNew")}</span>
-        <span className="sr-only">{t("standings.movementDebutAria", { name: "", round: latestRound })}</span>
-      </span>
-    );
-  }
-  if (m.kind === "same") {
-    return (
-      <span
-        title={t("standings.movementSameTitle", { rank: m.prevRank ?? 0, round: snapshotRound })}
-        className="text-zinc-400"
-        aria-hidden
-      >
-        ·
-      </span>
-    );
-  }
-  const up = m.kind === "up";
-  return (
-    <span
-      title={t("standings.movementTitle", { rank: m.prevRank ?? 0, round: snapshotRound })}
-      className={cn("tabular-nums font-bold", up ? "text-emerald-700" : "text-red-700")}
-    >
-      <span aria-hidden>
-        {up ? "▲" : "▼"}
-        {Math.abs(m.delta)}
-      </span>
-      <span className="sr-only">
-        {up
-          ? t("standings.movementUpAria", { name: "", n: m.delta, rank: m.prevRank ?? 0, round: snapshotRound })
-          : t("standings.movementDownAria", { name: "", n: Math.abs(m.delta), rank: m.prevRank ?? 0, round: snapshotRound })}
-      </span>
-    </span>
-  );
-}
+/** Paper Δ cell (R78): moved into the shared print shell
+ *  (PaperMovementBadge, UI-003) — one copy for both standings papers. */
+

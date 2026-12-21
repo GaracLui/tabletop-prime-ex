@@ -18,8 +18,8 @@
 
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
-import { Check } from "lucide-react";
 
+import { RadioCardGroup } from "@/components/tournament/print-shell";
 import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
@@ -119,9 +119,10 @@ const QR_LANG_OPTIONS: Array<{ value: QrLang; key: QrLangOptionKey }> = [
 ];
 
 /** The four-option radio-card picker ("My language" / English / Español /
- *  Both) — one honest hint per option, 44px targets, same pattern as the
- *  slips' paper-layout group. ns picks the dictionary section so posters and
- *  slips can word their hints for their own paper. */
+ *  Both) — one honest hint per option, 44px targets, built on the shared
+ *  RadioCardGroup (print-shell, UI-003) like every other print option picker.
+ *  ns picks the dictionary section so posters and slips can word their hints
+ *  for their own paper. */
 export function QrLangPicker({
   ns,
   value,
@@ -133,33 +134,15 @@ export function QrLangPicker({
 }) {
   const { t } = useI18n();
   return (
-    <div role="radiogroup" aria-label={t(`${ns}.qrLangLabel`)} className="grid grid-cols-2 gap-2">
-      {QR_LANG_OPTIONS.map((opt) => {
-        const selected = value === opt.value;
-        return (
-          <button
-            key={opt.value}
-            type="button"
-            role="radio"
-            aria-checked={selected}
-            onClick={() => onChange(opt.value)}
-            className={cn(
-              "min-h-11 rounded-xl border p-2.5 text-start transition-[border-color,background-color,box-shadow] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
-              selected
-                ? "border-primary/60 bg-accent/60 shadow-sm ring-1 ring-primary"
-                : "bg-card hover:border-primary/40 hover:bg-accent/30"
-            )}
-          >
-            <span className="flex items-center gap-1.5 text-sm font-semibold">
-              {selected && <Check className="size-3.5 shrink-0 text-primary" aria-hidden />}
-              {t(`${ns}.qrLang${opt.key}`)}
-            </span>
-            <span className="mt-0.5 block text-[11px] leading-snug text-muted-foreground">
-              {t(`${ns}.qrLang${opt.key}Hint`)}
-            </span>
-          </button>
-        );
-      })}
-    </div>
+    <RadioCardGroup
+      ariaLabel={t(`${ns}.qrLangLabel`)}
+      value={value}
+      onChange={onChange}
+      options={QR_LANG_OPTIONS.map((opt) => ({
+        value: opt.value,
+        label: t(`${ns}.qrLang${opt.key}`),
+        hint: t(`${ns}.qrLang${opt.key}Hint`),
+      }))}
+    />
   );
 }
