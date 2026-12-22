@@ -78,6 +78,7 @@ import { VenueShareButton } from "@/components/tournament/share-menu";
 import { STANDINGS_COLS, DEFAULT_STANDINGS_COLS, type StandingsCol, type StandingsColsState } from "@/lib/tournament/standings-cols";
 import { playResultChime } from "@/lib/sound";
 import { useJudgeCallFromShare, useSelfCheckIn, useShareView } from "@/hooks/use-tournament";
+import { useVenueLive } from "@/hooks/use-event-stream";
 import { VenuePlayerJourneyDialog } from "@/components/tournament/venue-player-journey";
 import { useDocumentTitle } from "@/hooks/use-document-title";
 import type { ShareViewResponse } from "@/lib/tournament/client";
@@ -237,6 +238,11 @@ export function ShareView({
   const { data, isLoading, error, refetch, isRefetching, dataUpdatedAt, isRefetchError } = useShareView(code);
   const online = useOnlineStatus();
   const [callTable, setCallTable] = useState<number | null>(null);
+  // PROD-003 — the venue rides the SSE change feed (by-code stream): a score
+  // confirming, a round pairing or a publish flip invalidates the share
+  // payload instantly, instead of waiting out the 15 s polling heartbeat
+  // (which stays as the fallback for environments where SSE can't run).
+  useVenueLive(code);
 
   // R70 UX sweep — the tab follows the view: a venue screen announces the
   // event name in the browser tab (and the window title when cast to a TV

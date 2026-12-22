@@ -47,6 +47,10 @@ model Event {
   // browser keys. Imported events arrive unclaimed (listed everywhere,
   // claimable from the workspace on the new domain).
   ownerKeyHash       String?
+  // PROD-002 — optional organizer account link (mirrors schema.prisma 1:1).
+  organizerAccountId String?
+  // PROD-001 — the event's plan tier: "free" | "pro" (operator-granted).
+  tier               String   @default("free")
   scoringRulesJson   String   @default("{\"placementPoints\":[5,3,2,1],\"byePoints\":1,\"tiebreakers\":[\"wins\",\"gamePoints\"]}")
   roundStartedAt     DateTime?
   roundDurationMin   Int?
@@ -59,9 +63,11 @@ model Event {
   pairings   Pairing[]
   judgeCalls JudgeCall[]
   staff      StaffMember[]
+  organizerAccount OrganizerAccount? @relation(fields: [organizerAccountId], references: [id], onDelete: SetNull)
 
   @@index([status])
   @@index([ownerKeyHash])
+  @@index([organizerAccountId])
 }
 
 model Player {
@@ -184,6 +190,22 @@ model StaffMember {
   claimedCalls JudgeCall[] @relation("JudgeCallAssignee")
 
   @@index([eventId])
+}
+
+// PROD-002 — optional, durable organizer identity (mirrors schema.prisma 1:1).
+// Pure opt-in: anonymous device-scoped events remain the default flow; an
+// account only ADDS cross-device listing for recurring leagues/seasons.
+model OrganizerAccount {
+  id           String   @id @default(cuid())
+  // Lowercased on write — the login key. Unique across accounts.
+  email        String   @unique
+  // scrypt hash "salt:hash" — never serialized.
+  passwordHash String
+  // Optional organizer-facing name (single input, autocomplete="name").
+  displayName  String?
+  createdAt    DateTime @default(now())
+
+  events Event[]
 }
 
 // R87 usage instrumentation — cookieless, aggregate-only counters (no PII).

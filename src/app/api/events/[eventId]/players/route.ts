@@ -6,7 +6,7 @@ import { db } from "@/lib/db";
 import { clientKey, fail, ok, PayloadTooLargeError, rateLimit, readJson } from "@/lib/tournament/api";
 import { requireOrganizer } from "@/lib/tournament/auth";
 import { serializePlayer } from "@/lib/tournament/serialize";
-import { batchFitsFreeTier, freeSlotsLeft, FREE_PLAYER_LIMIT } from "@/lib/tiers";
+import { asEventTier, batchFitsPlan, playerLimitFor, slotsLeftFor } from "@/lib/tiers";
 import { tierEnforcementServer } from "@/lib/tier-config";
 import { bumpUsage } from "@/lib/usage";
 import { DEMO_NAMES } from "@/lib/demo-names";
@@ -33,7 +33,7 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
     return fail("Too many requests — try again in a minute.", 429);
   }
 
-  const event = await db.event.findUnique({ where: { id: eventId }, select: { id: true, status: true, passcodeHash: true } });
+  const event = await db.event.findUnique({ where: { id: eventId }, select: { id: true, status: true, passcodeHash: true, tier: true } });
   if (!event) return fail("Event not found.", 404);
   const denied = await requireOrganizer(req, event);
   if (denied) return denied;
@@ -80,23 +80,29 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
     );
   }
 
-  // Free-plan ceiling (R101 hard gate → R102 mode-aware). "block" keeps the
-  // honest 403; "allow" (the pre-checkout default) lets the add through but
-  // records EVERY breached slot in the player_cap_breach usage metric — the
-  // demand signal Phase 2 pricing rides on. The API is the only place the
-  // mode is decided; the client mirrors it for UX only.
-  if (!batchFitsFreeTier(existing.length, batchUnique.length)) {
+  // Plan ceiling (PROD-001, tier-aware; was the R101 free-only hard gate →
+  // R102 mode-aware). The event's own tier picks the limit — free 32, Pro
+  // 128 (operator-granted, never client-settable). "block" keeps the honest
+  // 403; "allow" (the pre-checkout default) lets the add through but records
+  // EVERY breached slot in the player_cap_breach usage metric — the demand
+  // signal Phase 2 pricing rides on. The API is the only place the mode is
+  // decided; the client mirrors it for UX only.
+  const tier = asEventTier(event.tier);
+  const limit = playerLimitFor(tier);
+  if (!batchFitsPlan(tier, existing.length, batchUnique.length)) {
     if (tierEnforcementServer() === "block") {
-      const left = freeSlotsLeft(existing.length);
+      const left = slotsLeftFor(tier, existing.length);
       return fail(
-        `Free plan holds up to ${FREE_PLAYER_LIMIT} players — roster at ${existing.length}, ${left} free spot${left === 1 ? "" : "s"}, batch of ${batchUnique.length}. Split the batch, drop players, or wait for Pro.`,
+        tier === "pro"
+          ? `Pro plan holds up to ${limit} players — roster at ${existing.length}, batch of ${batchUnique.length}. Split the batch, drop players, or contact the operator to raise the cap.`
+          : `Free plan holds up to ${limit} players — roster at ${existing.length}, ${left} free spot${left === 1 ? "" : "s"}, batch of ${batchUnique.length}. Split the batch, drop players, or wait for Pro.`,
         403,
         undefined,
         "TIER_PLAYER_LIMIT"
       );
     }
     await bumpUsage("player_cap_breach", {
-      n: batchUnique.length - freeSlotsLeft(existing.length),
+      n: batchUnique.length - slotsLeftFor(tier, existing.length),
     });
   }
 

@@ -26,14 +26,18 @@ import { Textarea } from "@/components/ui/textarea";
 import { useEventActions } from "@/hooks/use-tournament";
 import { useTierMode } from "@/components/tournament/tier-mode";
 import { useI18n } from "@/lib/i18n";
-import { FREE_PLAYER_LIMIT, freeSlotsLeft } from "@/lib/tiers";
+import { asEventTier, playerLimitFor, slotsLeftFor, type EventTier } from "@/lib/tiers";
 
 export function BulkAddDialog({
   eventId,
   rosterCount,
+  tier: tierRaw,
 }: {
   eventId: string;
   rosterCount: number;
+  /** The event's plan tier (PROD-001) — picks the roster ceiling this
+   *  dialog counts down against. */
+  tier: EventTier;
 }) {
   const { t } = useI18n();
   const actions = useEventActions(eventId);
@@ -45,7 +49,10 @@ export function BulkAddDialog({
   // mode (TIER_ENFORCEMENT via the layout context); this UI only mirrors it.
   const tierMode = useTierMode();
   const blockMode = tierMode === "block";
-  const slotsLeft = freeSlotsLeft(rosterCount);
+  // PROD-001: the ceiling is the event's own tier's (free 32 / Pro 128).
+  const tier = asEventTier(tierRaw);
+  const limit = playerLimitFor(tier);
+  const left = slotsLeftFor(tier, rosterCount);
 
   function addBulk() {
     const names = bulkText
@@ -79,7 +86,7 @@ export function BulkAddDialog({
     () => bulkText.split("\n").map((n) => n.trim()).filter(Boolean),
     [bulkText]
   );
-  const bulkOverCap = bulkNames.length > slotsLeft;
+  const bulkOverCap = bulkNames.length > left;
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -116,7 +123,7 @@ export function BulkAddDialog({
               <span className="mt-0.5 block truncate font-normal opacity-80">“{bulkLongNames[0]}”</span>
             </p>
           )}
-          {/* Free-plan ceiling (R102): block mode warns and disables
+          {/* Plan ceiling (R102 → PROD-001): block mode warns and disables
               before submit; soft mode informs and still adds — the
               paste is never silently trimmed either way, and the
               server stays the real gate. */}
@@ -127,7 +134,7 @@ export function BulkAddDialog({
                 role="alert"
                 data-testid="bulk-cap-warning"
               >
-                {t("players.capBulkOver", { left: slotsLeft })}
+                {t(tier === "pro" ? "players.capBulkOverPro" : "players.capBulkOver", { left })}
               </p>
             ) : (
               <p
@@ -135,14 +142,14 @@ export function BulkAddDialog({
                 role="status"
                 data-testid="bulk-cap-soft"
               >
-                {t("players.capBulkOverSoft", { left: Math.max(slotsLeft, 0) })}
+                {t(tier === "pro" ? "players.capBulkOverSoftPro" : "players.capBulkOverSoft", { left: Math.max(left, 0) })}
               </p>
             )
           ) : (
-            slotsLeft < FREE_PLAYER_LIMIT &&
-            slotsLeft > 0 && (
+            left < limit &&
+            left > 0 && (
               <p className="text-xs text-muted-foreground">
-                {t("players.capSlotsLeft", { n: slotsLeft, limit: FREE_PLAYER_LIMIT })}
+                {t(tier === "pro" ? "players.capSlotsLeftPro" : "players.capSlotsLeft", { n: left, limit })}
               </p>
             )
           )}

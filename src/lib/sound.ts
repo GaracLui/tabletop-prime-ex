@@ -44,3 +44,12 @@ export function playChime(
 export function playResultChime(): void {
   playChime([523.25, 659.25, 783.99], { gap: 0.09, peak: 0.055 });
 }
+
+/** "Round time's up" chime (PROD-003) — a descending G5–E5–C5 triad so the
+ *  room hears the round end without watching the screen. Deliberately the
+ *  inversion of the result arpeggio: rising = something good landed, falling
+ *  = the clock ran out. Best-effort exactly like every caller here — browsers
+ *  that require a gesture simply stay silent and the red pulse carries it. */
+export function playTimerUpChime(): void {
+  playChime([783.99, 659.25, 523.25], { gap: 0.11, peak: 0.06 });
+}

@@ -36,6 +36,7 @@ import {
   Timer,
   Trash2,
   Trophy,
+  UserRound,
   Users,
   UsersRound,
   X,
@@ -74,6 +75,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { EventStatusBadge } from "@/components/tournament/status-badges";
 import { RecoveryEntryRow } from "@/components/tournament/recovery-key";
+import { OrganizerAccountEntry } from "@/components/tournament/organizer-account";
 import { copyText } from "@/lib/clipboard";
 import { EventBanner } from "@/components/tournament/event-banner";
 import { LandingSkeleton } from "@/components/tournament/skeletons";
@@ -489,11 +491,16 @@ export function LandingView({ onOpenEvent }: { onOpenEvent: (id: string) => void
 
       {/* Events */}
       <section aria-label={t("landing.yourEventsAria")} className="space-y-4">
-        <div className="flex items-end justify-between gap-4">
+        <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <h2 className="text-xl font-semibold tracking-tight">{t("landing.eventsTitle")}</h2>
             <p className="text-sm text-muted-foreground">{t("landing.eventsHint")}</p>
           </div>
+          {/* PROD-002 — the optional organizer account: "Sign in" when
+              anonymous, the organizer's name once signed in. Lives exactly
+              where the device-scoped list is announced, because the account
+              is the listing layer's durable half. */}
+          <OrganizerAccountEntry testIdPrefix="landing" />
         </div>
         {/* Ownership privacy note (account layer): the list is device-scoped
             now — say so honestly, once, right where the list lives. */}
@@ -767,9 +774,10 @@ function EventCard({
                 {t("landing.codeMatchChip")}
               </span>
             )}
-            {/* Ownership chip (account layer): owned = tied to THIS device —
-                listed here only; unclaimed = legacy event still visible to
-                every browser until claimed from its workspace. */}
+            {/* Ownership chips (account layer): owned = tied to THIS device;
+                accountOwned = linked to the signed-in organizer's account
+                (shows on every signed-in device — PROD-002); unclaimed =
+                legacy event still visible to every browser until claimed. */}
             {event.owned && (
               <span
                 className="inline-flex items-center gap-1 rounded-full border border-emerald-300 bg-emerald-100 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-200"
@@ -777,6 +785,15 @@ function EventCard({
               >
                 <HardDrive className="size-2.5" aria-hidden />
                 {t("landing.deviceChip")}
+              </span>
+            )}
+            {!event.owned && event.accountOwned && (
+              <span
+                className="inline-flex items-center gap-1 rounded-full border border-emerald-300 bg-emerald-100 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-200"
+                title={t("landing.accountChipTitle")}
+              >
+                <UserRound className="size-2.5" aria-hidden />
+                {t("landing.accountChip")}
               </span>
             )}
             {!event.claimed && (

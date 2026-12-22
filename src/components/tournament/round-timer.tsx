@@ -13,13 +13,14 @@
 // stamp against the device clock. Organizer and venue are typically on the
 // same LAN/machine; a skew would shift every view by the same constant.
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AlarmClockOff, Hourglass, Loader2, Play, Square, Timer } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/lib/i18n";
+import { playTimerUpChime } from "@/lib/sound";
 
 export interface RoundTimerState {
   /** Milliseconds left (clamped at 0 once expired). */
@@ -79,6 +80,20 @@ export function RoundTimerChip({
 }) {
   const { t } = useI18n();
   const state = now ? computeRoundTimerState(startedAt, durationMin, now) : null;
+  // PROD-003 — sound alert: one descending chime the moment the countdown
+  // crosses zero, so the room hears the round end without watching the
+  // screen. Keyed to THIS timer session (startedAt + duration) via a ref: a
+  // re-render, tab switch or clock tick never replays it, and a restart
+  // (new startedAt) rearms it. Best-effort like every chime here — gesture-
+  // gated browsers stay silent and the red pulse carries the announcement.
+  const chimedFor = useRef<string | null>(null);
+  const timerKey = `${startedAt}:${durationMin}`;
+  useEffect(() => {
+    if (!state?.expired) return;
+    if (chimedFor.current === timerKey) return;
+    chimedFor.current = timerKey;
+    playTimerUpChime();
+  }, [state?.expired, timerKey]);
   if (!state) {
     // Placeholder keeps layout stable before the first client tick.
     return (

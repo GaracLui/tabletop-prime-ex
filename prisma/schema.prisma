@@ -47,6 +47,20 @@ model Event {
   // When set, the event appears in "Your events" ONLY for that device and
   // deletion requires the owner key or the passcode.
   ownerKeyHash       String?
+  // PROD-002 — optional organizer account link. Null = anonymous (the default
+  // zero-friction flow is untouched). When the creating/claiming device is
+  // signed in, the event additionally belongs to the durable account, so the
+  // "Your events" list follows the organizer across devices (leagues/seasons).
+  // Device ownership (ownerKeyHash) stays authoritative for deletion.
+  organizerAccountId String?
+  // PROD-001 — the event's plan tier. "free" (default, honest 32-player
+  // ceiling) | "pro" (operator-granted unlock, 128-player ceiling). Only the
+  // operator grant endpoint (POST /api/events/[eventId]/tier with the
+  // TIER_GRANT_TOKEN header) may set "pro" — there is no self-serve path and
+  // no client-writable field, so the tier can never be forged into a
+  // create/patch body. Limits: src/lib/tiers.ts; operator switches:
+  // src/lib/tier-config.ts.
+  tier               String   @default("free")
   // ScoringRules JSON: { placementPoints: number[], tiebreakers: string[] }
   // Note: the legacy "points" chain entry was the implicit primary sort and is
   // never a tiebreaker — defaults and stored chains must not carry it.
@@ -67,9 +81,11 @@ model Event {
   pairings Pairing[]
   judgeCalls JudgeCall[]
   staff    StaffMember[]
+  organizerAccount OrganizerAccount? @relation(fields: [organizerAccountId], references: [id], onDelete: SetNull)
 
   @@index([status])
   @@index([ownerKeyHash])
+  @@index([organizerAccountId])
 }
 
 model Player {
@@ -249,6 +265,28 @@ model StaffMember {
   claimedCalls JudgeCall[] @relation("JudgeCallAssignee")
 
   @@index([eventId])
+}
+
+// PROD-002 — optional, durable organizer identity. Accounts are pure opt-in:
+// anonymous device-scoped events remain the default flow, and an account only
+// ADDS cross-device listing ("Your events" follows the organizer) for
+// recurring leagues/seasons. Emails are stored lowercase (the login key),
+// passwords as scrypt "salt:hash" — the same scheme as the per-event
+// passcodes and staff codes (src/lib/tournament/auth.ts). No email
+// verification and no password-reset flow in v1: event access keeps working
+// exactly as before without an account, so an unreachable account is
+// harmless by construction.
+model OrganizerAccount {
+  id           String   @id @default(cuid())
+  // Lowercased on write — the login key. Unique across accounts.
+  email        String   @unique
+  // scrypt hash "salt:hash" — never serialized, only its presence implied.
+  passwordHash String
+  // Optional organizer-facing name (single input, autocomplete="name").
+  displayName  String?
+  createdAt    DateTime @default(now())
+
+  events Event[]
 }
 
 // R87 usage instrumentation — cookieless, aggregate-only counters (no PII).

@@ -82,6 +82,53 @@ const en = {
     },
     lockHint: "The venue screen and standings stay public — this only guards organizer changes.",
   },
+  account: {
+    // PROD-002 — the optional organizer account. Every string reads as
+    // opt-in: anonymous, device-scoped events stay the default flow.
+    signInLabel: "Sign in",
+    openAria: "Organizer account — sign in or create one",
+    openAriaSignedIn: "Organizer account — signed in as {name}",
+    formTitle: "Organizer account",
+    formDesc:
+      "Optional: sign in so “Your events” follows you on every device — leagues and seasons stay together. Anonymous events keep working exactly as before.",
+    nameLabel: "Name (optional)",
+    namePh: "e.g. River Town Games",
+    emailLabel: "Email",
+    emailPh: "you@example.com",
+    passwordLabel: "Password",
+    passwordPh: "Your password",
+    passwordPhNew: "At least 10 characters",
+    passwordHint: "10+ characters — your browser's password manager can suggest a strong one.",
+    showPassword: "Show password",
+    hidePassword: "Hide password",
+    submitSignIn: "Sign in",
+    submitSignUp: "Create account",
+    switchToSignUp: "New here? Create an account",
+    switchToSignIn: "Already have an account? Sign in",
+    privacyNote:
+      "Your email is used only to sign you in — it never appears on public event pages. Events stay public by code exactly as before.",
+    panelTitle: "Signed in",
+    panelDesc: "Your account keeps “Your events” together on every device you sign in from.",
+    panelNameless: "Organizer",
+    linkDesc:
+      "Run events on this device while signed out? Link them to this account so they appear everywhere you sign in.",
+    linkDevice: "Link this device's events",
+    linkedToastOne: "1 event linked to your account.",
+    linkedToastMany: "{n} events linked to your account.",
+    linkedNoneToast: "Nothing to link — every event on this device is already in your account.",
+    signedInToast: "Signed in.",
+    createdToast: "Account created — you're signed in.",
+    signedOutToast: "Signed out.",
+    signOut: "Sign out",
+    errors: {
+      config: "Accounts are not available on this deployment right now.",
+      emailTaken: "An account with this email already exists — sign in instead.",
+      invalid: "That email and password don't match an account.",
+      validation: "Check the fields — the email format or password length isn't right yet.",
+      signInFirst: "Sign in to link this device's events.",
+      noDeviceKey: "This device has no owner key to link.",
+    },
+  },
   footer: {
     about:
       "TableTop Prime runs board game tournaments without the chaos: fair pairings with rematch avoidance, honest table-score confirmation, live standings, judge calls and printable QR posters. Free and bilingual — English & Español.",
@@ -284,11 +331,15 @@ const en = {
     passcodeProtected: "Passcode protected",
     // Ownership (account layer): device-scoped list honesty
     privacyNote:
-      "Events you create are tied to this device — they appear in this list only here. Anyone with the event code can still open and view an event; claiming from its workspace ties it to the browser that claimed it.",
+      "Events you create are tied to this device — they appear in this list only here. Signing in to an organizer account links your events to it instead, so they follow you on every device. Anyone with the event code can still open and view an event; claiming from its workspace ties it to the browser that claimed it.",
     deviceChip: "This device",
     deviceChipTitle: "Owned by this browser — listed only here, deletable from here (or with its passcode).",
     unclaimedChip: "Unclaimed",
     unclaimedChipTitle: "Not tied to a device yet — visible in every browser's list until claimed.",
+    // PROD-002: events linked to the signed-in organizer's account (seen on
+    // every signed-in device, distinct from the per-browser device chip).
+    accountChip: "Account",
+    accountChipTitle: "Linked to your organizer account — visible on every device you sign in from.",
     playersOne: "1 player",
     playersMany: "{count} players",
     roundsCount: "{current}/{total} rounds",
@@ -1084,6 +1135,20 @@ const en = {
     capOverTitle: "Over the free plan",
     capOverBody: "This roster is {over} past the free plan's {limit}. Everything keeps working — paid tiers arrive soon.",
     capBulkOverSoft: "That batch goes past the free plan ({left} slot(s) left) — it will be added; paid tiers arrive soon.",
+    // PROD-001 — Pro tier variants: same shape as the free-plan copy, the
+    // plan name and the ceiling change. Honest posture intact — a full Pro
+    // roster names the cap and the operator path, never a dead buy button.
+    proBadge: "Pro",
+    proBadgeTitle: "Pro plan — up to 128 players",
+    capBadgeAriaPro: "Roster: {n} of {limit} Pro spots",
+    capHintPro: "Pro plan: up to {limit} players.",
+    capSlotsLeftPro: "{n} of {limit} Pro spots left.",
+    capBulkOverPro: "That batch exceeds the Pro plan — {left} spot(s) left.",
+    capBulkOverSoftPro: "That batch goes past the Pro plan ({left} slot(s) left) — it will be added; contact the operator to raise the cap.",
+    capFullTitlePro: "Pro plan is full",
+    capFullBodyPro: "All {limit} player spots are in use. Rounds, standings and the venue screen keep working — contact the operator to raise the cap.",
+    capOverTitlePro: "Over the Pro plan",
+    capOverBodyPro: "This roster is {over} past the Pro plan's {limit}. Everything keeps working — contact the operator to raise the cap.",
     checkedIn: "Checked in",
     notCheckedIn: "Not checked in",
     seatedHint: " · seated in a paired round",
@@ -1996,6 +2061,54 @@ const es: Messages = {
     },
     lockHint: "La pantalla del venue y la clasificación siguen siendo públicas — esto solo protege los cambios de organizador.",
   },
+  account: {
+    // PROD-002 — la cuenta opcional de organizador. Todo el texto es de
+    // adhesión voluntaria: los eventos anónimos por dispositivo siguen
+    // siendo el flujo por defecto.
+    signInLabel: "Iniciar sesión",
+    openAria: "Cuenta de organizador — iniciá sesión o creá una",
+    openAriaSignedIn: "Cuenta de organizador — sesión iniciada como {name}",
+    formTitle: "Cuenta de organizador",
+    formDesc:
+      "Opcional: iniciá sesión para que “Tus eventos” te siga en todos tus dispositivos — las ligas y temporadas quedan juntas. Los eventos anónimos siguen funcionando igual que siempre.",
+    nameLabel: "Nombre (opcional)",
+    namePh: "p. ej. Juegos Río Urbano",
+    emailLabel: "Email",
+    emailPh: "vos@ejemplo.com",
+    passwordLabel: "Contraseña",
+    passwordPh: "Tu contraseña",
+    passwordPhNew: "Mínimo 10 caracteres",
+    passwordHint: "10+ caracteres — el gestor de contraseñas de tu navegador puede sugerirte una fuerte.",
+    showPassword: "Mostrar contraseña",
+    hidePassword: "Ocultar contraseña",
+    submitSignIn: "Iniciar sesión",
+    submitSignUp: "Crear cuenta",
+    switchToSignUp: "¿Nuevo acá? Creá una cuenta",
+    switchToSignIn: "¿Ya tenés cuenta? Iniciá sesión",
+    privacyNote:
+      "Tu email se usa solo para iniciar sesión — nunca aparece en las páginas públicas de eventos. Los eventos siguen siendo públicos por código, igual que antes.",
+    panelTitle: "Sesión iniciada",
+    panelDesc: "Tu cuenta mantiene “Tus eventos” juntos en cada dispositivo donde iniciés sesión.",
+    panelNameless: "Organizador",
+    linkDesc:
+      "¿Corriste eventos en este dispositivo sin sesión? Vinculalos a esta cuenta para que aparezcan en todos lados donde iniciés sesión.",
+    linkDevice: "Vincular los eventos de este dispositivo",
+    linkedToastOne: "1 evento vinculado a tu cuenta.",
+    linkedToastMany: "{n} eventos vinculados a tu cuenta.",
+    linkedNoneToast: "Nada para vincular — todos los eventos de este dispositivo ya están en tu cuenta.",
+    signedInToast: "Sesión iniciada.",
+    createdToast: "Cuenta creada — ya iniciaste sesión.",
+    signedOutToast: "Sesión cerrada.",
+    signOut: "Cerrar sesión",
+    errors: {
+      config: "Las cuentas no están disponibles en este despliegue por ahora.",
+      emailTaken: "Ya existe una cuenta con este email — iniciá sesión.",
+      invalid: "Ese email y contraseña no coinciden con ninguna cuenta.",
+      validation: "Revisá los campos — el formato del email o el largo de la contraseña aún no son correctos.",
+      signInFirst: "Iniciá sesión para vincular los eventos de este dispositivo.",
+      noDeviceKey: "Este dispositivo no tiene clave de propietario para vincular.",
+    },
+  },
   footer: {
     about:
       "TableTop Prime organiza torneos de juegos de mesa sin el caos: emparejamientos justos con evasión de revanchas, confirmación honesta de puntajes, posiciones en vivo, llamados al juez y pósters con QR imprimibles. Gratis y bilingüe — español & English.",
@@ -2185,11 +2298,16 @@ const es: Messages = {
     passcodeProtected: "Protegido con código",
     // Ownership (account layer): honestidad de la lista por dispositivo
     privacyNote:
-      "Los eventos que creás quedan atados a este dispositivo — aparecen en esta lista solo acá. Cualquiera con el código del evento puede abrirlo y verlo; reclamarlo desde su espacio de trabajo lo ata al navegador que lo reclamó.",
+      "Los eventos que creás quedan atados a este dispositivo — aparecen en esta lista solo acá. Si iniciás sesión con una cuenta de organizador, tus eventos se vinculan a ella y te siguen en todos tus dispositivos. Cualquiera con el código del evento puede abrirlo y verlo; reclamarlo desde su espacio de trabajo lo ata al navegador que lo reclamó.",
     deviceChip: "Este dispositivo",
     deviceChipTitle: "Propiedad de este navegador — se lista solo acá y se elimina desde acá (o con su código).",
     unclaimedChip: "Sin reclamar",
     unclaimedChipTitle: "Todavía no está atado a un dispositivo — se ve en la lista de cualquier navegador hasta que lo reclamen.",
+    // PROD-002: eventos vinculados a la cuenta del organizador con sesión
+    // iniciada (se ven en todos los dispositivos con sesión, distintos del
+    // chip de dispositivo).
+    accountChip: "Cuenta",
+    accountChipTitle: "Vinculado a tu cuenta de organizador — se ve en todos los dispositivos donde iniciés sesión.",
     playersOne: "1 jugador",
     playersMany: "{count} jugadores",
     roundsCount: "{current}/{total} rondas",
@@ -2976,6 +3094,21 @@ const es: Messages = {
     capOverTitle: "Por encima del plan gratis",
     capOverBody: "Esta lista supera el plan gratis por {over} sobre el límite de {limit}. Todo sigue funcionando — los planes pagos llegan pronto.",
     capBulkOverSoft: "Ese lote supera el plan gratis (quedan {left} cupo(s)) — se agrega igual; los planes pagos llegan pronto.",
+    // PROD-001 — variantes plan Pro: misma forma que el texto del plan
+    // gratis, cambia el nombre del plan y el tope. Postura honesta intacta:
+    // una lista Pro llena nombra el tope y el camino con el operador, nunca
+    // un botón de compra falso.
+    proBadge: "Pro",
+    proBadgeTitle: "Plan Pro — hasta 128 jugadores",
+    capBadgeAriaPro: "Lista: {n} de {limit} cupos Pro",
+    capHintPro: "Plan Pro: hasta {limit} jugadores.",
+    capSlotsLeftPro: "Quedan {n} de {limit} cupos Pro.",
+    capBulkOverPro: "Ese lote supera el plan Pro — queda(n) {left} cupo(s).",
+    capBulkOverSoftPro: "Ese lote supera el plan Pro (quedan {left} cupo(s)) — se agrega igual; contactá al operador para subir el tope.",
+    capFullTitlePro: "Plan Pro completo",
+    capFullBodyPro: "Los {limit} cupos de jugadores están en uso. Las rondas, la tabla y la pantalla del venue siguen funcionando — contactá al operador para subir el tope.",
+    capOverTitlePro: "Por encima del plan Pro",
+    capOverBodyPro: "Esta lista supera el plan Pro por {over} sobre el límite de {limit}. Todo sigue funcionando — contactá al operador para subir el tope.",
     checkedIn: "Acreditado",
     notCheckedIn: "Sin acreditar",
     seatedHint: " · sentado en una ronda emparejada",

@@ -69,7 +69,7 @@ import { useEventActions } from "@/hooks/use-tournament";
 import { useTierMode } from "@/components/tournament/tier-mode";
 import { useI18n } from "@/lib/i18n";
 import type { ApiEventDetail, ApiPlayer } from "@/lib/tournament/client";
-import { FREE_PLAYER_LIMIT, freeSlotsLeft } from "@/lib/tiers";
+import { asEventTier, playerLimitFor, slotsLeftFor, type EventTier } from "@/lib/tiers";
 import { cn } from "@/lib/utils";
 
 export function PlayersTab({
@@ -150,20 +150,26 @@ export function PlayersTab({
 
 
 
-  // Monetization R102 — mode-aware free-plan ceiling. The SERVER decides
-  // the mode (TIER_ENFORCEMENT via the layout context); this UI only
+  // Monetization R102 — mode-aware plan ceiling. The SERVER decides the
+  // mode (TIER_ENFORCEMENT via the layout context); this UI only
   // mirrors it: "block" locks the forms at the cap (R101 behavior),
   // "allow" keeps every affordance live and labels the roster honestly
   // while the server records each breach for the Phase 2 demand signal.
+  // PROD-001: the ceiling itself is the event's own tier's — free 32,
+  // Pro 128 (operator-granted; the badge gains a Pro chip and the copy
+  // swaps to the Pro variants). Same shape as before, tier-aware numbers.
   const tierMode = useTierMode();
   const blockMode = tierMode === "block";
+  const tier: EventTier = asEventTier(event.tier);
+  const isPro = tier === "pro";
+  const limit = playerLimitFor(tier);
   const rosterCount = event.players.length;
-  const slotsLeft = freeSlotsLeft(rosterCount);
+  const slotsLeft = slotsLeftFor(tier, rosterCount);
   const atCap = slotsLeft === 0;
-  // Over-plan magnitude: freeSlotsLeft clamps at 0, so the delta must come
+  // Over-plan magnitude: slotsLeftFor clamps at 0, so the delta must come
   // from the raw counts (33 on the roster → 1 over) — this drives the amber
-  // badge and the soft-mode "over the free plan" card.
-  const overBy = Math.max(0, rosterCount - FREE_PLAYER_LIMIT);
+  // badge and the soft-mode "over the plan" card.
+  const overBy = Math.max(0, rosterCount - limit);
 
 
   const seatedIds = new Set(event.rounds.flatMap((r) => r.pairings.flatMap((p) => p.playerIds)));
@@ -180,9 +186,19 @@ export function PlayersTab({
               <span className="text-sm font-normal text-muted-foreground">
                 {t("players.activeChecked", { active: activePlayers.length, checked: event.checkedInCount })}
               </span>
-              {/* Free-plan counter (R101/R102): always visible so the limit
-                  is never a surprise. Amber when the roster is full (block
-                  mode) or over the plan (soft mode — allowed, but labeled). */}
+              {/* Plan counter (R101/R102 + PROD-001): always visible so the
+                  limit is never a surprise. Amber when the roster is full
+                  (block mode) or over the plan (soft mode — allowed, but
+                  labeled). Pro events add a chip naming the tier. */}
+              {isPro && (
+                <span
+                  data-testid="players-pro-badge"
+                  className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary"
+                  title={t("players.proBadgeTitle")}
+                >
+                  {t("players.proBadge")}
+                </span>
+              )}
               <span
                 data-testid="players-cap-badge"
                 className={cn(
@@ -193,9 +209,9 @@ export function PlayersTab({
                       ? "bg-secondary text-secondary-foreground"
                       : "bg-muted text-muted-foreground"
                 )}
-                aria-label={t("players.capBadgeAria", { n: rosterCount, limit: FREE_PLAYER_LIMIT })}
+                aria-label={t(isPro ? "players.capBadgeAriaPro" : "players.capBadgeAria", { n: rosterCount, limit })}
               >
-                {rosterCount}/{FREE_PLAYER_LIMIT}
+                {rosterCount}/{limit}
               </span>
             </CardTitle>
             <div className="relative">
@@ -386,10 +402,10 @@ export function PlayersTab({
             >
               <p className="flex items-center gap-1.5 text-xs font-semibold text-amber-900 dark:text-amber-200">
                 <Users className="size-3.5" aria-hidden />
-                {t("players.capFullTitle")}
+                {t(isPro ? "players.capFullTitlePro" : "players.capFullTitle")}
               </p>
               <p className="mt-1 text-xs font-normal text-amber-900/80 dark:text-amber-200/80">
-                {t("players.capFullBody", { limit: FREE_PLAYER_LIMIT })}
+                {t(isPro ? "players.capFullBodyPro" : "players.capFullBody", { limit })}
               </p>
             </div>
           ) : (
@@ -401,10 +417,10 @@ export function PlayersTab({
               >
                 <p className="flex items-center gap-1.5 text-xs font-semibold text-amber-900 dark:text-amber-200">
                   <Users className="size-3.5" aria-hidden />
-                  {t("players.capOverTitle")}
+                  {t(isPro ? "players.capOverTitlePro" : "players.capOverTitle")}
                 </p>
                 <p className="mt-1 text-xs font-normal text-amber-900/80 dark:text-amber-200/80">
-                  {t("players.capOverBody", { over: overBy, limit: FREE_PLAYER_LIMIT })}
+                  {t(isPro ? "players.capOverBodyPro" : "players.capOverBody", { over: overBy, limit })}
                 </p>
               </div>
             )
@@ -437,8 +453,8 @@ export function PlayersTab({
                 {t("players.add")}
               </Button>
             </div>
-            {/* The limit is stated before it is hit — no surprise at 32. */}
-            <p className="text-xs text-muted-foreground">{t("players.capHint", { limit: FREE_PLAYER_LIMIT })}</p>
+            {/* The limit is stated before it is hit — no surprise at the cap. */}
+            <p className="text-xs text-muted-foreground">{t(isPro ? "players.capHintPro" : "players.capHint", { limit })}</p>
           </form>
 
           <div className="relative py-1 text-center">
@@ -448,7 +464,7 @@ export function PlayersTab({
             <span className="relative bg-card px-2 text-xs text-muted-foreground">{t("players.or")}</span>
           </div>
 
-          <BulkAddDialog eventId={event.id} rosterCount={event.players.length} />
+          <BulkAddDialog eventId={event.id} rosterCount={event.players.length} tier={tier} />
 
           {/* R72 auto-split: the one-tap answer to "20 in A, 19 in B".
               Hidden while a dialog round-trip is pending; the roster count

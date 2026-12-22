@@ -26,6 +26,22 @@ export function tierEnforcementServer(): TierEnforcement {
 }
 
 // ---------------------------------------------------------------------------
+// TIER_GRANT_TOKEN — the PROD-001 operator switch for the Pro tier. There is
+// no checkout yet, so the upgrade path is an explicit operator grant: after
+// handling payment out-of-band, the operator calls
+//   POST /api/events/[eventId]/tier   header: x-tier-grant-token: <secret>
+// to flip an event's tier (free ↔ pro, see src/lib/tiers.ts). Unset → the
+// endpoint 404s (the feature is off; probing learns nothing). The token is a
+// long random string (openssl rand -hex 24), server-only like every env in
+// this file — it never reaches a client bundle, and it is deliberately
+// separate from USAGE_KEY (different surface, different blast radius).
+
+export function tierGrantTokenServer(): string | null {
+  const raw = process.env.TIER_GRANT_TOKEN?.trim();
+  return raw ? raw : null;
+}
+
+// ---------------------------------------------------------------------------
 // Pricing — display-only for now (no checkout exists), so this only feeds
 // the Help page's "Plans & pricing" section. Prices are the operator's env
 // vars (USD numbers); unknown/malformed values fall back to the launch

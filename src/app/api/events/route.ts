@@ -7,25 +7,38 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { PayloadTooLargeError, clientKey, conditionalOk, fail, generateEventCode, ok, rateLimit, readJson, scoringRulesSchema } from "@/lib/tournament/api";
 import { resolveOwnerKeyHash } from "@/lib/tournament/auth";
+import { accountsConfigured, resolveSessionAccount } from "@/lib/organizer-auth";
 import { serializeEventSummary } from "@/lib/tournament/serialize";
 import { bumpOrganizerActivity, bumpUsage } from "@/lib/usage";
-import { FREE_PLAYER_LIMIT, freeSlotsLeft } from "@/lib/tiers";
+import { FREE_PLAYER_LIMIT } from "@/lib/tiers";
 import { tierEnforcementServer } from "@/lib/tier-config";
 
 export async function GET(req: NextRequest) {
   // Ownership scoping (the account layer's listing half): a device sees its
-  // own claimed events + every unclaimed (legacy) event. Without a key the
-  // answer is just the unclaimed set — the list no longer enumerates the
-  // whole table to whoever asks.
+  // own claimed events + every unclaimed (legacy) event; a signed-in
+  // organizer (PROD-002) additionally sees events linked to the account —
+  // that is the recurring-league payoff: history follows the organizer, not
+  // the browser. Without a key AND a session the answer is just the
+  // unclaimed set — the list no longer enumerates the whole table to whoever
+  // asks.
   const viewerOwnerHash = resolveOwnerKeyHash(req);
+  // The accounts feature is config-gated (AUTH_SECRET): without it the
+  // session cookie is unreadable anyway, so skip the DB lookup entirely.
+  const account = accountsConfigured() ? await resolveSessionAccount(req) : null;
   const events = await db.event.findMany({
-    where: { OR: [{ ownerKeyHash: null }, ...(viewerOwnerHash ? [{ ownerKeyHash: viewerOwnerHash }] : [])] },
+    where: {
+      OR: [
+        { ownerKeyHash: null },
+        ...(viewerOwnerHash ? [{ ownerKeyHash: viewerOwnerHash }] : []),
+        ...(account ? [{ organizerAccountId: account.id }] : []),
+      ],
+    },
     orderBy: { createdAt: "desc" },
     include: { players: { select: { checkedIn: true, dropped: true } } },
   });
   // R82: conditional GET — the landing list is refetched on every mount and
   // after each mutation; an unchanged device-scoped list is a body-less 304.
-  return conditionalOk(req, events.map((e) => serializeEventSummary(e, viewerOwnerHash)));
+  return conditionalOk(req, events.map((e) => serializeEventSummary(e, viewerOwnerHash, account?.id ?? null)));
 }
 
 const createSchema = z
@@ -72,6 +85,10 @@ export async function POST(req: NextRequest) {
   const b = parsed.data;
   // Device ownership: stamped on create so "Your events" can stay private.
   const ownerHash = resolveOwnerKeyHash(req);
+  // PROD-002: when the creator is signed in, the event ALSO links to the
+  // durable account (optional layer — anonymous creation is unchanged).
+  // Config-gated like the GET side: no AUTH_SECRET → no session, no link.
+  const sessionAccount = accountsConfigured() ? await resolveSessionAccount(req) : null;
 
   // Roster copy: normalize whitespace and dedupe case-insensitively within
   // the batch — same hygiene as the bulk add-players route. (No clash check
@@ -98,7 +115,7 @@ export async function POST(req: NextRequest) {
           "TIER_PLAYER_LIMIT"
         );
       }
-      await bumpUsage("player_cap_breach", { n: nameCount - freeSlotsLeft(0) });
+      await bumpUsage("player_cap_breach", { n: nameCount - FREE_PLAYER_LIMIT });
     }
     const eventCode = await generateEventCode();
     const event = await db.event.create({
@@ -113,6 +130,9 @@ export async function POST(req: NextRequest) {
         // Stamp device ownership at birth: the creating browser's key (hashed).
         // Null key → legacy/unclaimed event, listed everywhere as before.
         ...(ownerHash && { ownerKeyHash: ownerHash }),
+        // Optional account link (PROD-002) — signed-in creators get their
+        // events on every device for the life of the account.
+        ...(sessionAccount && { organizerAccountId: sessionAccount.id }),
         eventCode,
         // Nested create keeps event + copied roster atomic (all or nothing).
         ...(playerNames && { players: { create: playerNames.map((name) => ({ name })) } }),
@@ -122,7 +142,7 @@ export async function POST(req: NextRequest) {
     // R87: usage counters — fail-open, only after the create succeeded.
     await bumpUsage("event_created");
     await bumpOrganizerActivity(ownerHash);
-    return ok(serializeEventSummary(event, ownerHash), 201);
+    return ok(serializeEventSummary(event, ownerHash, sessionAccount?.id ?? null), 201);
   } catch (err) {
     console.error("[events:POST]", err);
     return fail("Could not create the event. Please retry.", 500);

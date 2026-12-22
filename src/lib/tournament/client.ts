@@ -1098,3 +1098,31 @@ export type {
   ApiTableScore,
   Standing,
 };
+
+// ---------- Organizer accounts (PROD-002 — the optional durable identity) ----------
+// The session rides an HttpOnly cookie the server sets on register/login;
+// every same-origin apiFetch carries it automatically. The account is the
+// LISTING identity only — per-event authority stays with the passcode and
+// staff codes, so these calls never need an event id.
+
+export interface ApiAccount {
+  id: string;
+  email: string;
+  displayName: string | null;
+}
+
+export const getAccount = () => apiFetch<{ account: ApiAccount | null }>("/api/auth/me");
+
+export const registerAccount = (input: { email: string; password: string; displayName?: string }) =>
+  apiFetch<{ account: ApiAccount }>("/api/auth/register", { method: "POST", body: JSON.stringify(input) });
+
+export const loginAccount = (input: { email: string; password: string }) =>
+  apiFetch<{ account: ApiAccount }>("/api/auth/login", { method: "POST", body: JSON.stringify(input) });
+
+export const logoutAccount = () =>
+  apiFetch<{ signedIn: boolean }>("/api/auth/logout", { method: "POST", body: JSON.stringify({}) });
+
+/** Link every event THIS device owns (owner-key match) to the signed-in
+ *  account. Idempotent server-side — re-linking reports 0. */
+export const claimDeviceEvents = () =>
+  apiFetch<{ linked: number }>("/api/auth/claim-events", { method: "POST", body: JSON.stringify({}) });

@@ -921,3 +921,32 @@ export function useSelfCheckIn(code: string) {
     onError: () => {},
   });
 }
+
+// ---------- Organizer accounts (PROD-002 — the optional durable identity) ----------
+
+/** The signed-in organizer account ({ account: null } = anonymous). Lightly
+ *  cached; register/login/logout invalidate it plus the events list (the
+ *  list merges account-owned events once signed in). */
+export function useAccount() {
+  return useQuery({
+    queryKey: ["auth", "me"],
+    queryFn: api.getAccount,
+    staleTime: 60_000,
+  });
+}
+
+/** Account mutations. Form-level messaging lives in the account dialog (it
+ *  maps the stable server codes to localized copy); these mutations only
+ *  keep the caches honest after an auth flip. */
+export function useAccountActions() {
+  const qc = useQC();
+  const invalidate = useCallback(() => {
+    void qc.invalidateQueries({ queryKey: ["auth", "me"] });
+    void qc.invalidateQueries({ queryKey: ["events"] });
+  }, [qc]);
+  const register = useMutation({ mutationFn: api.registerAccount, onSuccess: invalidate });
+  const login = useMutation({ mutationFn: api.loginAccount, onSuccess: invalidate });
+  const logout = useMutation({ mutationFn: api.logoutAccount, onSuccess: invalidate });
+  const claimDeviceEvents = useMutation({ mutationFn: api.claimDeviceEvents, onSuccess: invalidate });
+  return { register, login, logout, claimDeviceEvents };
+}

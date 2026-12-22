@@ -4,6 +4,7 @@
 import type { Pairing, Player, Round, TableScore } from "@prisma/client";
 import { applyByeAwards, buildByeAverages, rescorePlacements, type ByeAverages } from "./scoring";
 import { effectiveByeMode, parseScoringRules, type BracketSeed, type ByeAwardMode, type Placement, type ScoreState, type ScoringRules } from "./types";
+import { asEventTier, type EventTier } from "@/lib/tiers";
 
 export interface ApiPlayer {
   id: string;
@@ -91,9 +92,18 @@ export interface ApiEventSummary {
   passcodeProtected: boolean;
   /** Device ownership (account layer): claimed = some browser owns this
    *  event; owned = the CALLING device is that browser. Unclaimed (legacy)
-   *  events stay listed on every device until claimed. */
+   *  events stay listed on every device until claimed. With PROD-002
+   *  accounts, an event linked to the signed-in organizer's account is ALSO
+   *  "claimed", and `accountOwned` marks that durable cross-device link
+   *  (distinct from the per-browser `owned`). */
   claimed: boolean;
   owned: boolean;
+  /** True when the event is linked to the VIEWER's signed-in organizer
+   *  account (PROD-002) — "this account", on any device. */
+  accountOwned: boolean;
+  /** PROD-001 — the event's plan tier ("free" | "pro"); drives the roster
+   *  ceiling shown and enforced everywhere (see src/lib/tiers.ts). */
+  tier: EventTier;
   /** Scoring rules in effect — exposed on the summary so "duplicate event"
    * can prefill a new event without a detail round-trip. */
   scoringRules: ScoringRules;
@@ -266,6 +276,11 @@ type EventRow = {
   passcodeHash?: string | null;
   /** Device owner hash — compared against the caller's key, never serialized. */
   ownerKeyHash?: string | null;
+  /** PROD-002 — organizer account link (presence only; id compared against
+   *  the viewer's session, never serialized). */
+  organizerAccountId?: string | null;
+  /** PROD-001 — stored tier; junk/legacy values coerce to "free". */
+  tier?: string | null;
   scoringRulesJson: string;
   /** Round timer instants (venue countdown) — null-safe; both absent = off. */
   roundStartedAt?: Date | null;
@@ -274,7 +289,11 @@ type EventRow = {
   players?: Array<{ checkedIn: boolean; dropped: boolean }>;
 };
 
-export function serializeEventSummary(e: EventRow, viewerOwnerHash?: string | null): ApiEventSummary {
+export function serializeEventSummary(
+  e: EventRow,
+  viewerOwnerHash?: string | null,
+  viewerAccountId?: string | null
+): ApiEventSummary {
   const players = e.players ?? [];
   return {
     id: e.id,
@@ -292,9 +311,15 @@ export function serializeEventSummary(e: EventRow, viewerOwnerHash?: string | nu
     publicBaseUrl: e.publicBaseUrl ?? null,
     // Light organizer auth: the client only learns WHETHER a passcode is set.
     passcodeProtected: !!e.passcodeHash,
-    // Ownership is exposed as two booleans — the hash itself never leaves.
-    claimed: !!e.ownerKeyHash,
-    owned: !!e.ownerKeyHash && e.ownerKeyHash === viewerOwnerHash,
+    // Ownership is exposed as booleans — the hashes/ids never leave. A
+    // device match OR an account match (PROD-002) makes an event "owned";
+    // `accountOwned` distinguishes the durable account link so the UI can
+    // say "this account" on a different browser.
+    claimed: !!e.ownerKeyHash || !!e.organizerAccountId,
+    owned: (!!e.ownerKeyHash && e.ownerKeyHash === viewerOwnerHash) || (!!e.organizerAccountId && !!viewerAccountId && e.organizerAccountId === viewerAccountId),
+    accountOwned: !!e.organizerAccountId && !!viewerAccountId && e.organizerAccountId === viewerAccountId,
+    // PROD-001: coerce the stored tier (fail-closed to "free" for junk).
+    tier: asEventTier(e.tier),
     scoringRules: parseScoringRules(e.scoringRulesJson),
     roundTimer:
       e.roundStartedAt && typeof e.roundDurationMin === "number"

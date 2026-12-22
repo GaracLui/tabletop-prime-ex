@@ -1,29 +1,51 @@
-// Monetization phase 1 (R101): one honest, documented ceiling for the free
-// plan. Every event on the platform is free-tier today — this module exists
-// so the limit lives in exactly one place, is importable from both server
-// routes (fail-closed enforcement) and client components (proactive UX),
-// and reads as product intent rather than a magic number scattered in code.
+// PROD-001 — the tiered player ceilings. What was "monetization phase 1"
+// (one honest free ceiling, R101) now has its Phase 2 sketch implemented:
+// the gate helpers gained a tier parameter, an Event carries its tier in a
+// non-forgeable column (Event.tier — only the operator grant endpoint writes
+// "pro"; no client input can set it), and the call sites keep their shape —
+// same check, same badge, same banner — just against the event's own limit.
 //
-// Phase 2 sketch (do not build yet): a Pro tier keyed off a per-event or
-// per-owner flag on the Event model, purchased slots, and the chip below
-// swapping to a "Pro" badge. When that lands, the gate helpers here gain a
-// tier parameter — the call sites should not need to change.
+// Two tiers ship today, matching the honest-commerce posture (SKILL §2: paid
+// tiers are "coming soon"; no fake buy buttons):
+//   free — 32 players. The launch plan, unchanged.
+//   pro  — 128 players. Unlocked per-event by the OPERATOR (after handling
+//          payment out-of-band) via POST /api/events/[eventId]/tier with the
+//          TIER_GRANT_TOKEN env secret. Until checkout exists this is the
+//          whole upgrade path — a real unlock, just operator-flipped.
 //
-// NOTE for reviewers: this constant is intentionally NOT environment-
-// configurable. The free-plan size is a product decision, not a deploy
-// knob — silently raising it per-environment would create tier confusion
-// between sandbox, preview and production. (The enforcement BEHAVIOR is
-// env-driven: see src/lib/tier-config.ts — TIER_ENFORCEMENT allow|block.)
+// Like FREE_PLAYER_LIMIT, PRO_PLAYER_LIMIT is intentionally NOT environment-
+// configurable: tier sizes are product decisions, not deploy knobs. (The
+// enforcement BEHAVIOR stays env-driven — see src/lib/tier-config.ts,
+// TIER_ENFORCEMENT allow|block.)
 
 /** Free plan: maximum players per event (roster, including dropped ones). */
 export const FREE_PLAYER_LIMIT = 32;
 
-/** Slots still available on a roster of n players under the free plan. */
-export function freeSlotsLeft(rosterCount: number): number {
-  return Math.max(0, FREE_PLAYER_LIMIT - rosterCount);
+/** Pro plan: maximum players per event once the operator grants the tier. */
+export const PRO_PLAYER_LIMIT = 128;
+
+/** The plan tier an event is on. Mirrors the Event.tier column ("free" | "pro");
+ *  unknown/legacy values degrade to "free" — fail-open toward the smaller,
+ *  honest ceiling, never toward an accidental unlock. */
+export type EventTier = "free" | "pro";
+
+/** Coerce any stored value into a known tier (fail-closed to "free"). */
+export function asEventTier(raw: string | null | undefined): EventTier {
+  return raw === "pro" ? "pro" : "free";
 }
 
-/** True when a batch of n additions fits on a roster of rosterCount players. */
-export function batchFitsFreeTier(rosterCount: number, batchCount: number): boolean {
-  return batchCount <= freeSlotsLeft(rosterCount);
+/** Roster ceiling for a tier — the one number the UI and the API both show. */
+export function playerLimitFor(tier: EventTier): number {
+  return tier === "pro" ? PRO_PLAYER_LIMIT : FREE_PLAYER_LIMIT;
+}
+
+/** Slots still available on a roster of n players under the given tier. */
+export function slotsLeftFor(tier: EventTier, rosterCount: number): number {
+  return Math.max(0, playerLimitFor(tier) - rosterCount);
+}
+
+/** True when a batch of n additions fits on a roster of rosterCount players
+ *  under the given tier. */
+export function batchFitsPlan(tier: EventTier, rosterCount: number, batchCount: number): boolean {
+  return batchCount <= slotsLeftFor(tier, rosterCount);
 }
