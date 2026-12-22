@@ -13,6 +13,7 @@
 import { NextRequest } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/db";
+import { classifyDbError } from "@/lib/db-errors";
 import { clientKey, fail, ok, rateLimit, readJson } from "@/lib/tournament/api";
 import { hashPasscode } from "@/lib/tournament/auth";
 import {
@@ -69,7 +70,11 @@ export async function POST(req: NextRequest) {
     if ((err as { code?: string }).code === "P2002") {
       return fail("An account with this email already exists — sign in instead.", 409, undefined, "EMAIL_TAKEN");
     }
+    // Deploy hardening: a DB-layer failure (paused Supabase, schema drift)
+    // surfaces as a classified 503 with a stable code instead of the
+    // misleading generic "could not create the account" message.
+    const failure = classifyDbError(err);
     console.error("[auth:register]", err);
-    return fail("Could not create the account. Please retry.", 500);
+    return fail(failure.message, failure.status, undefined, failure.code);
   }
 }

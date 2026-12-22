@@ -10,7 +10,11 @@ const SCHEMA_PROBE = 'usageDaily' as const
 
 function createClient() {
   return new PrismaClient({
-    log: ['query'],
+    // Query logging is a dev tool. In production it floods the Vercel function
+    // logs with one line per query, and Prisma's query event can carry
+    // parameter values (owner-key hashes, emails) — so production stays at
+    // error level and dev keeps the query trace.
+    log: process.env.NODE_ENV === "production" ? ["error"] : ["query"],
   })
 }
 

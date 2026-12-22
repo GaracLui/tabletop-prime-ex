@@ -140,3 +140,48 @@ csv_view_export, and per-organizer distinct active days.
 > Preview): with it unset the summary answers the same `404 not available`
 > as a wrong key — that is the endpoint's deliberate cloaking, so there is
 > no error pointing at the env var.
+
+## Incident runbook — every DB endpoint 500s after a deploy
+
+**Symptom:** pages render fine, but every database-backed API fails right
+after a new deploy. `POST /api/auth/register` answers a JSON 500; unguarded
+GETs like `GET /api/events` answer an empty-body 500. Real-world signature
+(2026-12-22): `/api/events` → 500, `content-length: 0`; `/api/auth/register`
+→ 500, 66-byte `{"ok":false,"error":"Could not create the account. Please
+retry."}`.
+
+**Why:** the deploy and the database have drifted apart. The new build
+generates a Prisma client that SELECTs the newest columns (`Event.tier`,
+`Event.organizerAccountId`) and queries the new table (`OrganizerAccount`);
+a database provisioned before that deploy answers P2022/P2021 → 500.
+
+**One request discriminates every known cause:**
+
+```bash
+curl -s https://<domain>/api/health | jq
+```
+
+- `"db": false` → database unreachable. Either the Supabase free-tier project
+  paused (~1 week idle — restore it in the dashboard) or `DATABASE_URL` /
+  `DIRECT_URL` are missing/wrong in Vercel env vars. `/api/health` answers
+  503 `degraded`.
+- `"db": true, "schema": false` → schema drift: the deploy shipped models the
+  database lacks. Run the newest dated block at the bottom of
+  `scripts/supabase-init.sql` in the Supabase SQL Editor (Option A) or
+  `bun run db:push:pg` from a machine with the repo (Option B). The blocks
+  only ADD tables/columns — existing event data is untouched. `/api/health`
+  answers 503 `degraded` with `db:true, schema:false`.
+- both true → check the Vercel function logs: the failing route now logs
+  `[events:GET]` / `[auth:register]` with the raw Prisma error, and guarded
+  routes answer JSON with a stable `code` (`DB_UNAVAILABLE`, `DB_SCHEMA_STALE`,
+  `DB_ERROR`) instead of an empty body.
+
+**Required block per deploy:** the 2026-12-21 block (Event.tier +
+OrganizerAccount + Event.organizerAccountId) is required for every database
+provisioned before the PROD-001/002/003 deploy — without it `/api/events` and
+`/api/auth/register` 500 exactly like the incident above.
+
+**Client-side behavior after the hardening:** guarded routes surface the
+classified failure as `{ok:false, code:"DB_SCHEMA_STALE"|"DB_UNAVAILABLE"|"DB_ERROR"}`
+so the UI can render an honest retry/state message instead of a generic
+network error.

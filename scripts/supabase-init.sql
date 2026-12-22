@@ -28,6 +28,8 @@ CREATE TABLE "Event" (
     "publicBaseUrl" TEXT,
     "passcodeHash" TEXT,
     "ownerKeyHash" TEXT,
+    "organizerAccountId" TEXT,
+    "tier" TEXT NOT NULL DEFAULT 'free',
     "scoringRulesJson" TEXT NOT NULL DEFAULT '{"placementPoints":[5,3,2,1],"byePoints":1,"tiebreakers":["wins","gamePoints"]}',
     "roundStartedAt" TIMESTAMP(3),
     "roundDurationMin" INTEGER,
@@ -41,6 +43,7 @@ CREATE TABLE "Event" (
 CREATE TABLE "Player" (
     "id" TEXT NOT NULL,
     "name" TEXT NOT NULL,
+    "group" TEXT,
     "checkedIn" BOOLEAN NOT NULL DEFAULT true,
     "dropped" BOOLEAN NOT NULL DEFAULT false,
     "eventId" TEXT NOT NULL,
@@ -55,6 +58,7 @@ CREATE TABLE "Round" (
     "number" INTEGER NOT NULL,
     "format" TEXT NOT NULL DEFAULT 'SWISS',
     "pairingMethod" TEXT,
+    "cutSize" INTEGER,
     "isBonus" BOOLEAN NOT NULL DEFAULT false,
     "label" TEXT,
     "countsTowardStandings" BOOLEAN NOT NULL DEFAULT true,
@@ -73,6 +77,7 @@ CREATE TABLE "Pairing" (
     "roundId" TEXT NOT NULL,
     "tableNumber" INTEGER NOT NULL,
     "playerIdsJson" TEXT NOT NULL,
+    "seedsJson" TEXT,
     "eventId" TEXT NOT NULL,
 
     CONSTRAINT "Pairing_pkey" PRIMARY KEY ("id")
@@ -87,6 +92,7 @@ CREATE TABLE "TableScore" (
     "round" INTEGER NOT NULL,
     "state" TEXT NOT NULL DEFAULT 'MISSING',
     "placementsJson" TEXT,
+    "disputedPlacementsJson" TEXT,
     "note" TEXT,
     "enteredBy" TEXT,
     "enteredById" TEXT,
@@ -137,6 +143,38 @@ CREATE TABLE "StaffMember" (
     CONSTRAINT "StaffMember_pkey" PRIMARY KEY ("id")
 );
 
+-- CreateTable
+CREATE TABLE "OrganizerAccount" (
+    "id" TEXT NOT NULL,
+    "email" TEXT NOT NULL,
+    "passwordHash" TEXT NOT NULL,
+    "displayName" TEXT,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "OrganizerAccount_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "UsageDaily" (
+    "metric" TEXT NOT NULL,
+    "day" TEXT NOT NULL,
+    "lang" TEXT NOT NULL DEFAULT '',
+    "n" INTEGER NOT NULL DEFAULT 0,
+
+    CONSTRAINT "UsageDaily_pkey" PRIMARY KEY ("metric","day","lang")
+);
+
+-- CreateTable
+CREATE TABLE "UsageOrganizer" (
+    "ownerHash" TEXT NOT NULL,
+    "firstActiveAt" TIMESTAMP(3) NOT NULL,
+    "lastActiveAt" TIMESTAMP(3) NOT NULL,
+    "lastActiveDay" TEXT NOT NULL,
+    "activeDays" INTEGER NOT NULL DEFAULT 0,
+
+    CONSTRAINT "UsageOrganizer_pkey" PRIMARY KEY ("ownerHash")
+);
+
 -- CreateIndex
 CREATE UNIQUE INDEX "Event_eventCode_key" ON "Event"("eventCode");
 
@@ -147,7 +185,13 @@ CREATE INDEX "Event_status_idx" ON "Event"("status");
 CREATE INDEX "Event_ownerKeyHash_idx" ON "Event"("ownerKeyHash");
 
 -- CreateIndex
+CREATE INDEX "Event_organizerAccountId_idx" ON "Event"("organizerAccountId");
+
+-- CreateIndex
 CREATE INDEX "Player_eventId_idx" ON "Player"("eventId");
+
+-- CreateIndex
+CREATE INDEX "Player_eventId_group_idx" ON "Player"("eventId", "group");
 
 -- CreateIndex
 CREATE UNIQUE INDEX "Round_eventId_number_key" ON "Round"("eventId", "number");
@@ -175,6 +219,12 @@ CREATE INDEX "JudgeCallNote_callId_createdAt_idx" ON "JudgeCallNote"("callId", "
 
 -- CreateIndex
 CREATE INDEX "StaffMember_eventId_idx" ON "StaffMember"("eventId");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "OrganizerAccount_email_key" ON "OrganizerAccount"("email");
+
+-- AddForeignKey
+ALTER TABLE "Event" ADD CONSTRAINT "Event_organizerAccountId_fkey" FOREIGN KEY ("organizerAccountId") REFERENCES "OrganizerAccount"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "Player" ADD CONSTRAINT "Player_eventId_fkey" FOREIGN KEY ("eventId") REFERENCES "Event"("id") ON DELETE CASCADE ON UPDATE CASCADE;
@@ -205,7 +255,6 @@ ALTER TABLE "JudgeCallNote" ADD CONSTRAINT "JudgeCallNote_callId_fkey" FOREIGN K
 
 -- AddForeignKey
 ALTER TABLE "StaffMember" ADD CONSTRAINT "StaffMember_eventId_fkey" FOREIGN KEY ("eventId") REFERENCES "Event"("id") ON DELETE CASCADE ON UPDATE CASCADE;
-
 
 -- ============================================================================
 -- INCREMENTAL MIGRATIONS — run ONLY on databases created before the date shown
@@ -256,3 +305,37 @@ CREATE TABLE IF NOT EXISTS "UsageOrganizer" (
 -- Disputed tables keep their CONFIRMED result in placementsJson (it keeps
 -- counting toward standings) and store the challenged payload separately.
 ALTER TABLE "TableScore" ADD COLUMN IF NOT EXISTS "disputedPlacementsJson" TEXT;
+
+-- ============================================================================
+-- 2026-12-21 — PROD-001/002 increment: plan tier + organizer accounts
+-- Databases provisioned before this date need ONLY this block.
+-- Adds Event.tier (free|pro plan gating, PROD-001) and the durable
+-- OrganizerAccount identity (PROD-002) with its optional Event link.
+-- Idempotent: IF NOT EXISTS everywhere; the FK add is constraint-guarded.
+-- ============================================================================
+ALTER TABLE "Event" ADD COLUMN IF NOT EXISTS "organizerAccountId" TEXT;
+ALTER TABLE "Event" ADD COLUMN IF NOT EXISTS "tier" TEXT NOT NULL DEFAULT 'free';
+
+CREATE TABLE IF NOT EXISTS "OrganizerAccount" (
+    "id" TEXT NOT NULL,
+    "email" TEXT NOT NULL,
+    "passwordHash" TEXT NOT NULL,
+    "displayName" TEXT,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "OrganizerAccount_pkey" PRIMARY KEY ("id")
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS "OrganizerAccount_email_key" ON "OrganizerAccount"("email");
+CREATE INDEX IF NOT EXISTS "Event_organizerAccountId_idx" ON "Event"("organizerAccountId");
+
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint WHERE conname = 'Event_organizerAccountId_fkey'
+    ) THEN
+        ALTER TABLE "Event" ADD CONSTRAINT "Event_organizerAccountId_fkey"
+            FOREIGN KEY ("organizerAccountId") REFERENCES "OrganizerAccount"("id")
+            ON DELETE SET NULL ON UPDATE CASCADE;
+    END IF;
+END $$;

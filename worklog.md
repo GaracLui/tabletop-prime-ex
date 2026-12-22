@@ -2139,3 +2139,40 @@ Task: Round 109 (re-run) — the JS-modernization round re-executed on the R108+
 - The AnimatePresence exit-fade trade-off above is the only visible simplification; if the TV slide swap ever needs an exit polish, the sanctioned path is View Transitions, not a library.
 - 30 deps remain; the heaviest survivors are all load-bearing (`lucide-react` 56 sites, `zod` 20, `sonner` 16, `@tanstack/react-query`, `qrcode`, next/react).
 - Next-round candidates (priority order): ① first-run onboarding checklist; ② judge-call repositioning; ③ rebind count→updateMany; ④ the R105 fork decision still needs the user's Supabase `Event` row count.
+
+---
+
+Task ID: 73
+Agent: Z.ai Code (main session — user: production 500 logs for /api/events and /api/auth/register)
+Task: Deploy-hardening incident round — production (Vercel + Supabase) answered 500 on every DB-backed endpoint after the PROD-001/002/003 deploy: `GET /api/events` → 500 with an EMPTY body (unguarded handler), `POST /api/auth/register` → 500 with the 66-byte generic JSON envelope (caught, but misleading). Root-cause the incident, close the operator gap that let it happen, and make the next drift diagnosable in one request.
+
+### Audit (fresh, on the PROD base f4914f5)
+- Byte-level match: `fail("Could not create the account. Please retry.", 500)` produces exactly `{"ok":false,"error":"Could not create the account. Please retry."}` = 66 B — the register 500 in the user's logs is the non-P2002 catch branch, i.e. the DB operation itself threw.
+- Deployment wiring audited first and ruled OUT: `scripts/prisma-generate.mjs` (postinstall) auto-picks the schema by `DATABASE_URL` protocol, so a Vercel build gets a Postgres-bound client; a sqlite-bound client would have failed at PrismaClient construction (module import) and produced an empty-body 500 on register too — it didn't. Client is Postgres-bound; failure is at connection or schema level.
+- Root cause: `scripts/supabase-init.sql` shipped NO dated block for the PROD commit's models — the file's incremental section stopped at 2026-10-17 (R92) while `schema.postgres.prisma` gained `OrganizerAccount`, `Event.tier`, `Event.organizerAccountId`. The operator had no artifact to run, so the production database stayed pre-PROD → Prisma answered P2021 (new table) / P2022 (new columns) on every query through the new client. Exactly the DEPLOY.md-documented deploy-vs-database gap, minus the block.
+- Secondary findings: (a) `GET /api/events`, `POST /api/auth/login` (`findUnique` line), `POST /api/auth/claim-events` (session lookup + `updateMany`) were all unguarded → Vercel's empty-body 500 with zero diagnostics; (b) `/api/health` used `SELECT 1` only — it reports 200 ok on a drifted schema, masking exactly this incident; (c) `db.ts` enabled `log: ['query']` unconditionally — in production that floods Vercel function logs (and Prisma query events can carry parameter values such as owner-key hashes and emails).
+
+### Completed modifications
+- `scripts/supabase-init.sql`: top DDL regenerated from `prisma migrate diff` (now the full current schema, incl. the R69/R71/R80/R87/R92 increments and the PROD additions), all dated incremental blocks preserved, NEW idempotent 2026-12-21 block appended: `Event.organizerAccountId` + `Event.tier` (DEFAULT 'free'), `OrganizerAccount` table (cuid id, unique email, scrypt passwordHash, optional displayName, createdAt), unique + index, and a `pg_constraint`-guarded FK (`Event_organizerAccountId_fkey`, ON DELETE SET NULL ON UPDATE CASCADE) so re-runs never error.
+- `src/lib/db-errors.ts` (new): `classifyDbError()` maps Prisma codes to client-safe failures — P1000…P1017 → 503 `DB_UNAVAILABLE`, P2021/P2022 → 503 `DB_SCHEMA_STALE` (message names `scripts/supabase-init.sql` + DEPLOY.md), anything else → 500 `DB_ERROR`. Raw error still goes to `console.error` server-side.
+- `GET /api/events`: try/catch + classifier — the landing list answers honest JSON with a stable code instead of Vercel's empty-body 500.
+- `POST /api/auth/register`: catch keeps the P2002 → 409 `EMAIL_TAKEN` branch, generic 500 replaced with the classified failure.
+- `POST /api/auth/login`: `findUnique` + verify path wrapped; brute-force budget accounting untouched.
+- `POST /api/auth/claim-events`: session lookup + bulk link wrapped.
+- `GET /api/health`: third job added — schema-drift probe. After `SELECT 1` passes it does `event.findFirst({select:{tier:true}})` + `organizerAccount.findFirst({select:{id:true}})` (rows discarded) and reports `schema: false` when they throw P2021/P2022 while `db: true` — the one-request discriminator between "Supabase paused / URL wrong" and "run the newest dated block". Response gains `schema` + `accounts` (accountsConfigured) booleans; no application data leaves the endpoint.
+- `src/lib/db.ts`: query logging now dev-only (`NODE_ENV === "production"` → `["error"]`).
+- `DEPLOY.md`: new "Incident runbook — every DB endpoint 500s after a deploy" section with the real 2026-12-22 signature, the `/api/health` decision tree (db / schema booleans), and the required-block-per-deploy note.
+- `worklog.md`: this entry.
+
+### Verification (all passed)
+- Triple gate: `npx tsc --noEmit` 0 errors, `npx eslint .` 0/0, `bun run build` ok (standalone output).
+- SQL: `pglast` (libpg_query) parses the rebuilt `supabase-init.sql` — 53 statements, 0 syntax errors. (No live Postgres in this sandbox; DDL mirrors `schema.postgres.prisma` field-by-field and the generator output was used for the top DDL.)
+- Standalone production smoke, drift scenario (empty SQLite file, AUTH_SECRET set): `/api/health` → 503 `{"status":"degraded","db":true,"schema":false,"accounts":true}`; `GET /api/events` → 503 `{"ok":false,"code":"DB_SCHEMA_STALE"}` JSON (was empty-body 500); `POST /api/auth/register` → 503 `DB_SCHEMA_STALE` (was the misleading 66-byte 500).
+- Standalone production smoke, healthy scenario (full-schema db): `/api/health` → 200 `{"status":"ok","db":true,"schema":true,"accounts":true}`; `GET /api/events` → 200 `{"ok":true,"data":[]}`.
+- Operator remediation for the live incident (outside this repo's code): run the 2026-12-21 block in the Supabase SQL Editor, then verify via `curl https://<domain>/api/health` → db:true, schema:true.
+
+### Unresolved issues or risks, and priority recommendations for the next phase
+- The classifier is applied to the incident routes only; the remaining DB-backed routes (pairings, scores, staff, by-code polling) still have their existing catches or none — extending `classifyDbError` there is mechanical and worth one sweep next round.
+- `/api/auth/me` and the SSE stream routes were checked this round (`me` has no DB touch) but a full unguarded-DB-touch census has not been re-run since the PROD commit.
+- The 2026-12-21 block must be run on the production Supabase (SQL Editor) — the code fix alone does not heal the live database; DEPLOY.md's runbook names the steps.
+- Supabase free-tier pause remains the other 500 source (health will show `db:false`); the keep-alive monitor only pings every 3 days, so a mid-event pause is still possible — consider a shorter cadence if a season lands on it.

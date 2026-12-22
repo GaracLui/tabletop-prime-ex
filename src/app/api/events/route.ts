@@ -5,6 +5,7 @@
 import { NextRequest } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/db";
+import { classifyDbError } from "@/lib/db-errors";
 import { PayloadTooLargeError, clientKey, conditionalOk, fail, generateEventCode, ok, rateLimit, readJson, scoringRulesSchema } from "@/lib/tournament/api";
 import { resolveOwnerKeyHash } from "@/lib/tournament/auth";
 import { accountsConfigured, resolveSessionAccount } from "@/lib/organizer-auth";
@@ -14,31 +15,43 @@ import { FREE_PLAYER_LIMIT } from "@/lib/tiers";
 import { tierEnforcementServer } from "@/lib/tier-config";
 
 export async function GET(req: NextRequest) {
-  // Ownership scoping (the account layer's listing half): a device sees its
-  // own claimed events + every unclaimed (legacy) event; a signed-in
-  // organizer (PROD-002) additionally sees events linked to the account —
-  // that is the recurring-league payoff: history follows the organizer, not
-  // the browser. Without a key AND a session the answer is just the
-  // unclaimed set — the list no longer enumerates the whole table to whoever
-  // asks.
-  const viewerOwnerHash = resolveOwnerKeyHash(req);
-  // The accounts feature is config-gated (AUTH_SECRET): without it the
-  // session cookie is unreadable anyway, so skip the DB lookup entirely.
-  const account = accountsConfigured() ? await resolveSessionAccount(req) : null;
-  const events = await db.event.findMany({
-    where: {
-      OR: [
-        { ownerKeyHash: null },
-        ...(viewerOwnerHash ? [{ ownerKeyHash: viewerOwnerHash }] : []),
-        ...(account ? [{ organizerAccountId: account.id }] : []),
-      ],
-    },
-    orderBy: { createdAt: "desc" },
-    include: { players: { select: { checkedIn: true, dropped: true } } },
-  });
-  // R82: conditional GET — the landing list is refetched on every mount and
-  // after each mutation; an unchanged device-scoped list is a body-less 304.
-  return conditionalOk(req, events.map((e) => serializeEventSummary(e, viewerOwnerHash, account?.id ?? null)));
+  // Deploy hardening: the landing list is the app's hottest DB-backed GET.
+  // Unguarded, a database failure here left Vercel's empty-body 500 (zero
+  // diagnostics on the client, nothing in the response to act on). Now the
+  // Prisma error is classified into a stable code (DB_UNAVAILABLE /
+  // DB_SCHEMA_STALE / DB_ERROR) so the client shows an honest message and
+  // the operator's runbook (DEPLOY.md) names the fix.
+  try {
+    // Ownership scoping (the account layer's listing half): a device sees its
+    // own claimed events + every unclaimed (legacy) event; a signed-in
+    // organizer (PROD-002) additionally sees events linked to the account —
+    // that is the recurring-league payoff: history follows the organizer, not
+    // the browser. Without a key AND a session the answer is just the
+    // unclaimed set — the list no longer enumerates the whole table to whoever
+    // asks.
+    const viewerOwnerHash = resolveOwnerKeyHash(req);
+    // The accounts feature is config-gated (AUTH_SECRET): without it the
+    // session cookie is unreadable anyway, so skip the DB lookup entirely.
+    const account = accountsConfigured() ? await resolveSessionAccount(req) : null;
+    const events = await db.event.findMany({
+      where: {
+        OR: [
+          { ownerKeyHash: null },
+          ...(viewerOwnerHash ? [{ ownerKeyHash: viewerOwnerHash }] : []),
+          ...(account ? [{ organizerAccountId: account.id }] : []),
+        ],
+      },
+      orderBy: { createdAt: "desc" },
+      include: { players: { select: { checkedIn: true, dropped: true } } },
+    });
+    // R82: conditional GET — the landing list is refetched on every mount and
+    // after each mutation; an unchanged device-scoped list is a body-less 304.
+    return conditionalOk(req, events.map((e) => serializeEventSummary(e, viewerOwnerHash, account?.id ?? null)));
+  } catch (err) {
+    const failure = classifyDbError(err);
+    console.error("[events:GET]", err);
+    return fail(failure.message, failure.status, undefined, failure.code);
+  }
 }
 
 const createSchema = z

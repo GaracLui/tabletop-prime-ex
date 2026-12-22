@@ -9,6 +9,7 @@
 import { NextRequest } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/db";
+import { classifyDbError } from "@/lib/db-errors";
 import { clientKey, fail, ok, rateBudgetExhausted, rateLimit, readJson } from "@/lib/tournament/api";
 import { verifyPasscode } from "@/lib/tournament/auth";
 import {
@@ -50,19 +51,29 @@ export async function POST(req: NextRequest) {
     return fail("Too many attempts — wait a minute and try again.", 429, undefined, "AUTH_RATE_LIMITED");
   }
 
-  const account = await db.organizerAccount.findUnique({
-    where: { email },
-    select: { id: true, email: true, displayName: true, passwordHash: true },
-  });
-  if (account && verifyPasscode(parsed.data.password, account.passwordHash)) {
-    const res = ok({ account: { id: account.id, email: account.email, displayName: account.displayName } });
-    setSessionCookie(res, signSessionToken(account.id));
-    return res;
-  }
+  // Deploy hardening: the findUnique was unguarded — a paused/stale database
+  // answered Vercel's empty-body 500 with zero diagnostics (same incident
+  // signature as GET /api/events). Classified now, like the other auth
+  // routes; brute-force budget accounting is untouched.
+  try {
+    const account = await db.organizerAccount.findUnique({
+      where: { email },
+      select: { id: true, email: true, displayName: true, passwordHash: true },
+    });
+    if (account && verifyPasscode(parsed.data.password, account.passwordHash)) {
+      const res = ok({ account: { id: account.id, email: account.email, displayName: account.displayName } });
+      setSessionCookie(res, signSessionToken(account.id));
+      return res;
+    }
 
-  // Only FAILED verifications consume the brute-force budget.
-  if (!rateLimit(failKey, 10)) {
-    return fail("Too many attempts — wait a minute and try again.", 429, undefined, "AUTH_RATE_LIMITED");
+    // Only FAILED verifications consume the brute-force budget.
+    if (!rateLimit(failKey, 10)) {
+      return fail("Too many attempts — wait a minute and try again.", 429, undefined, "AUTH_RATE_LIMITED");
+    }
+    return fail("That email and password don't match an account.", 401, undefined, "AUTH_INVALID");
+  } catch (err) {
+    const failure = classifyDbError(err);
+    console.error("[auth:login]", err);
+    return fail(failure.message, failure.status, undefined, failure.code);
   }
-  return fail("That email and password don't match an account.", 401, undefined, "AUTH_INVALID");
 }
