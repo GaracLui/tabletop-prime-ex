@@ -10,6 +10,7 @@ import { NextRequest } from "next/server";
 import { z } from "zod";
 import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
+import { classifyDbError } from "@/lib/db-errors";
 import { fail, ok, fetchStandingsScores, PayloadTooLargeError, readJson } from "@/lib/tournament/api";
 import { requireOrganizer } from "@/lib/tournament/auth";
 import { assignGroupTables, buildHistory } from "@/lib/tournament/engine";
@@ -45,7 +46,16 @@ const createSchema = z
 
 export async function POST(req: NextRequest, { params }: RouteParams) {
   const { eventId } = await params;
+  try {
+    return await bonusRoundBody(req, eventId);
+  } catch (err) {
+    const failure = classifyDbError(err);
+    console.error("[bonus-rounds:post]", err);
+    return fail(failure.message, failure.status, undefined, failure.code);
+  }
+}
 
+async function bonusRoundBody(req: NextRequest, eventId: string) {
   const event = await db.event.findUnique({ where: { id: eventId } });
   if (!event) return fail("Event not found.", 404);
   const denied = await requireOrganizer(req, event);
@@ -289,7 +299,16 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
 export async function DELETE(req: NextRequest, { params }: RouteParams) {
   const { eventId } = await params;
   const roundNumber = Number(new URL(req.url).searchParams.get("round"));
+  try {
+    return await removeBonusRoundBody(req, eventId, roundNumber);
+  } catch (err) {
+    const failure = classifyDbError(err);
+    console.error("[bonus-rounds:delete]", err);
+    return fail(failure.message, failure.status, undefined, failure.code);
+  }
+}
 
+async function removeBonusRoundBody(req: NextRequest, eventId: string, roundNumber: number) {
   const event = await db.event.findUnique({ where: { id: eventId } });
   if (!event) return fail("Event not found.", 404);
 

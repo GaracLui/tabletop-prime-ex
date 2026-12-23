@@ -21,6 +21,7 @@
 
 import { NextRequest } from "next/server";
 import { db } from "@/lib/db";
+import { classifyDbError } from "@/lib/db-errors";
 import { clientKey, conditionalOk, fail, rateLimit } from "@/lib/tournament/api";
 import { resolveOwnerKeyHash } from "@/lib/tournament/auth";
 
@@ -37,32 +38,38 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
     return fail("That event code doesn't look right.", 404);
   }
 
-  const event = await db.event.findUnique({
-    where: { eventCode: normalized },
-    select: {
-      id: true,
-      name: true,
-      gameName: true,
-      status: true,
-      // Same semantics as serializeEventSummary: playerCount = ALL roster
-      // rows (dropped included); passcodeProtected is the !!hash boolean.
-      _count: { select: { players: true } },
-      passcodeHash: true,
-      published: true,
-      ownerKeyHash: true,
-    },
-  });
-  if (!event) return fail("No event with that code. Double-check the characters.", 404);
+  try {
+    const event = await db.event.findUnique({
+      where: { eventCode: normalized },
+      select: {
+        id: true,
+        name: true,
+        gameName: true,
+        status: true,
+        // Same semantics as serializeEventSummary: playerCount = ALL roster
+        // rows (dropped included); passcodeProtected is the !!hash boolean.
+        _count: { select: { players: true } },
+        passcodeHash: true,
+        published: true,
+        ownerKeyHash: true,
+      },
+    });
+    if (!event) return fail("No event with that code. Double-check the characters.", 404);
 
-  const viewerOwnerHash = resolveOwnerKeyHash(req);
-  return conditionalOk(req, {
-    id: event.id,
-    name: event.name,
-    gameName: event.gameName,
-    status: event.status,
-    playerCount: event._count.players,
-    passcodeProtected: !!event.passcodeHash,
-    published: event.published,
-    owned: viewerOwnerHash !== null && event.ownerKeyHash === viewerOwnerHash,
-  });
+    const viewerOwnerHash = resolveOwnerKeyHash(req);
+    return conditionalOk(req, {
+      id: event.id,
+      name: event.name,
+      gameName: event.gameName,
+      status: event.status,
+      playerCount: event._count.players,
+      passcodeProtected: !!event.passcodeHash,
+      published: event.published,
+      owned: viewerOwnerHash !== null && event.ownerKeyHash === viewerOwnerHash,
+    });
+  } catch (err) {
+    const failure = classifyDbError(err);
+    console.error("[code:resolve]", err);
+    return fail(failure.message, failure.status, undefined, failure.code);
+  }
 }

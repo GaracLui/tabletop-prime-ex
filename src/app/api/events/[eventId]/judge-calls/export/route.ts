@@ -12,6 +12,7 @@
 
 import { NextRequest } from "next/server";
 import { db } from "@/lib/db";
+import { classifyDbError } from "@/lib/db-errors";
 import { csvRow } from "@/lib/tournament/csv";
 import { clientKey, fail, rateBudgetExhausted, rateLimit } from "@/lib/tournament/api";
 import { resolveOwnerKeyHash, verifyPasscode } from "@/lib/tournament/auth";
@@ -22,6 +23,16 @@ type RouteParams = { params: Promise<{ eventId: string }> };
 
 export async function GET(req: NextRequest, { params }: RouteParams) {
   const { eventId } = await params;
+  try {
+    return await judgeCallsCsvBody(req, eventId);
+  } catch (err) {
+    const failure = classifyDbError(err);
+    console.error("[export:judge-calls]", err);
+    return fail(failure.message, failure.status, undefined, failure.code);
+  }
+}
+
+async function judgeCallsCsvBody(req: NextRequest, eventId: string) {
 
   // Output language (?lang=es|en, default en) — mirrors the results export.
   const lang: Lang = new URL(req.url).searchParams.get("lang") === "es" ? "es" : "en";

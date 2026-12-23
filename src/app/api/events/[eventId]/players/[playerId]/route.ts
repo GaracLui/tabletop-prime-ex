@@ -4,6 +4,7 @@
 import { NextRequest } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/db";
+import { classifyDbError } from "@/lib/db-errors";
 import { fail, ok, PayloadTooLargeError, readJson } from "@/lib/tournament/api";
 import { requireOrganizer } from "@/lib/tournament/auth";
 import { serializePlayer } from "@/lib/tournament/serialize";
@@ -22,7 +23,16 @@ const patchSchema = z.object({
 
 export async function PATCH(req: NextRequest, { params }: RouteParams) {
   const { eventId, playerId } = await params;
+  try {
+    return await patchPlayer(req, eventId, playerId);
+  } catch (err) {
+    const failure = classifyDbError(err);
+    console.error("[player:patch]", err);
+    return fail(failure.message, failure.status, undefined, failure.code);
+  }
+}
 
+async function patchPlayer(req: NextRequest, eventId: string, playerId: string) {
   const event = await db.event.findUnique({ where: { id: eventId }, select: { id: true, passcodeHash: true } });
   if (!event) return fail("Event not found.", 404);
   const denied = await requireOrganizer(req, event);
@@ -68,7 +78,16 @@ export async function PATCH(req: NextRequest, { params }: RouteParams) {
 
 export async function DELETE(req: NextRequest, { params }: RouteParams) {
   const { eventId, playerId } = await params;
+  try {
+    return await deletePlayer(req, eventId, playerId);
+  } catch (err) {
+    const failure = classifyDbError(err);
+    console.error("[player:delete]", err);
+    return fail(failure.message, failure.status, undefined, failure.code);
+  }
+}
 
+async function deletePlayer(req: NextRequest, eventId: string, playerId: string) {
   const event = await db.event.findUnique({ where: { id: eventId }, select: { id: true, passcodeHash: true } });
   if (!event) return fail("Event not found.", 404);
   const denied = await requireOrganizer(req, event);

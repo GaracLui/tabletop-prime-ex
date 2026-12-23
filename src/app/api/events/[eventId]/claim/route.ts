@@ -15,6 +15,7 @@
 
 import { NextRequest } from "next/server";
 import { db } from "@/lib/db";
+import { classifyDbError } from "@/lib/db-errors";
 import { clientKey, fail, ok, rateLimit } from "@/lib/tournament/api";
 import { requireOrganizer, resolveOwnerKeyHash } from "@/lib/tournament/auth";
 
@@ -36,43 +37,49 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
     );
   }
 
-  const event = await db.event.findUnique({
-    where: { id: eventId },
-    select: { passcodeHash: true, ownerKeyHash: true },
-  });
-  if (!event) return fail("Event not found.", 404);
+  try {
+    const event = await db.event.findUnique({
+      where: { id: eventId },
+      select: { passcodeHash: true, ownerKeyHash: true },
+    });
+    if (!event) return fail("Event not found.", 404);
 
-  // Idempotent re-claim by the owning device is fine (no-op).
-  if (event.ownerKeyHash === ownerHash) {
-    return ok({ claimed: true, already: true });
-  }
-  if (event.ownerKeyHash) {
-    return fail(
-      "This event is already claimed by another organizer device.",
-      409,
-      undefined,
-      "EVENT_ALREADY_CLAIMED"
-    );
-  }
+    // Idempotent re-claim by the owning device is fine (no-op).
+    if (event.ownerKeyHash === ownerHash) {
+      return ok({ claimed: true, already: true });
+    }
+    if (event.ownerKeyHash) {
+      return fail(
+        "This event is already claimed by another organizer device.",
+        409,
+        undefined,
+        "EVENT_ALREADY_CLAIMED"
+      );
+    }
 
-  // Unclaimed + protected: claiming needs the passcode (or an ORGANIZER
-  // staff code) — same gate as every other mutation on the event.
-  const denied = await requireOrganizer(req, { id: eventId, passcodeHash: event.passcodeHash });
-  if (denied) return denied;
+    // Unclaimed + protected: claiming needs the passcode (or an ORGANIZER
+    // staff code) — same gate as every other mutation on the event.
+    const denied = await requireOrganizer(req, { id: eventId, passcodeHash: event.passcodeHash });
+    if (denied) return denied;
 
-  // R92: conditional write — two devices racing "first-come" used to both
-  // see null and both write (last write wins, the loser believing it owns
-  // the event). updateMany only lands while the event is still unclaimed.
-  const claimed = await db.event.updateMany({
-    where: { id: eventId, ownerKeyHash: null },
-    data: { ownerKeyHash: ownerHash },
-  });
-  if (claimed.count === 0) {
-    // Lost a race: either another device claimed it, or OUR earlier claim
-    // just landed (double-tap) — same device stays an idempotent 200.
-    const now = await db.event.findUnique({ where: { id: eventId }, select: { ownerKeyHash: true } });
-    if (now?.ownerKeyHash === ownerHash) return ok({ claimed: true, already: true });
-    return fail("This event is already claimed by another organizer device.", 409, undefined, "EVENT_ALREADY_CLAIMED");
+    // R92: conditional write — two devices racing "first-come" used to both
+    // see null and both write (last write wins, the loser believing it owns
+    // the event). updateMany only lands while the event is still unclaimed.
+    const claimed = await db.event.updateMany({
+      where: { id: eventId, ownerKeyHash: null },
+      data: { ownerKeyHash: ownerHash },
+    });
+    if (claimed.count === 0) {
+      // Lost a race: either another device claimed it, or OUR earlier claim
+      // just landed (double-tap) — same device stays an idempotent 200.
+      const now = await db.event.findUnique({ where: { id: eventId }, select: { ownerKeyHash: true } });
+      if (now?.ownerKeyHash === ownerHash) return ok({ claimed: true, already: true });
+      return fail("This event is already claimed by another organizer device.", 409, undefined, "EVENT_ALREADY_CLAIMED");
+    }
+    return ok({ claimed: true, already: false }, 201);
+  } catch (err) {
+    const failure = classifyDbError(err);
+    console.error("[event:claim]", err);
+    return fail(failure.message, failure.status, undefined, failure.code);
   }
-  return ok({ claimed: true, already: false }, 201);
 }

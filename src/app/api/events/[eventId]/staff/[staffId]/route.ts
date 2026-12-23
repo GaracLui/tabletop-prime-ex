@@ -10,6 +10,7 @@
 import { NextRequest } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/db";
+import { classifyDbError } from "@/lib/db-errors";
 import { clientKey, fail, ok, PayloadTooLargeError, rateLimit, readJson } from "@/lib/tournament/api";
 import { generateStaffCode, hashPasscode, requireOrganizer } from "@/lib/tournament/auth";
 
@@ -29,65 +30,77 @@ export async function PATCH(req: NextRequest, { params }: RouteParams) {
   if (!rateLimit(clientKey(req, "staff:patch"), 30, 60_000)) {
     return fail("Too many requests — slow down a little.", 429);
   }
-  const event = await db.event.findUnique({ where: { id: eventId }, select: { id: true, passcodeHash: true } });
-  if (!event) return fail("Event not found.", 404);
-  const denied = await requireOrganizer(req, event);
-  if (denied) return denied;
-
-  let body: unknown;
   try {
-    body = await readJson(req);
-  } catch (err) {
-    if (err instanceof PayloadTooLargeError) return fail("Request body too large.", 413);
-    return fail("Invalid JSON body.", 400);
-  }
-  const parsed = patchSchema.safeParse(body);
-  if (!parsed.success) {
-    return fail("Validation failed.", 422, parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`));
-  }
+    const event = await db.event.findUnique({ where: { id: eventId }, select: { id: true, passcodeHash: true } });
+    if (!event) return fail("Event not found.", 404);
+    const denied = await requireOrganizer(req, event);
+    if (denied) return denied;
 
-  const member = await db.staffMember.findFirst({ where: { id: staffId, eventId } });
-  if (!member) return fail("Staff member not found.", 404, undefined, "STAFF_NOT_FOUND");
-
-  const { resetCode, ...fields } = parsed.data;
-  const data: Record<string, unknown> = { ...fields };
-  let plainCode: string | undefined;
-  if (resetCode) {
-    plainCode = generateStaffCode();
-    data.codeHash = hashPasscode(plainCode);
-  }
-  if (fields.name && fields.name !== member.name) {
-    const clash = await db.staffMember.findFirst({
-      where: { eventId, name: fields.name, active: true, id: { not: staffId } },
-      select: { id: true },
-    });
-    if (clash) {
-      return fail(`A staff member named “${fields.name}” already exists.`, 409, undefined, "STAFF_NAME_TAKEN");
+    let body: unknown;
+    try {
+      body = await readJson(req);
+    } catch (err) {
+      if (err instanceof PayloadTooLargeError) return fail("Request body too large.", 413);
+      return fail("Invalid JSON body.", 400);
     }
-  }
+    const parsed = patchSchema.safeParse(body);
+    if (!parsed.success) {
+      return fail("Validation failed.", 422, parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`));
+    }
 
-  const updated = await db.staffMember.update({ where: { id: staffId }, data });
-  return ok({
-    id: updated.id,
-    name: updated.name,
-    role: updated.role,
-    active: updated.active,
-    canEnterScores: updated.canEnterScores,
-    createdAt: updated.createdAt.toISOString(),
-    ...(plainCode && { code: plainCode }),
-  });
+    const member = await db.staffMember.findFirst({ where: { id: staffId, eventId } });
+    if (!member) return fail("Staff member not found.", 404, undefined, "STAFF_NOT_FOUND");
+
+    const { resetCode, ...fields } = parsed.data;
+    const data: Record<string, unknown> = { ...fields };
+    let plainCode: string | undefined;
+    if (resetCode) {
+      plainCode = generateStaffCode();
+      data.codeHash = hashPasscode(plainCode);
+    }
+    if (fields.name && fields.name !== member.name) {
+      const clash = await db.staffMember.findFirst({
+        where: { eventId, name: fields.name, active: true, id: { not: staffId } },
+        select: { id: true },
+      });
+      if (clash) {
+        return fail(`A staff member named “${fields.name}” already exists.`, 409, undefined, "STAFF_NAME_TAKEN");
+      }
+    }
+
+    const updated = await db.staffMember.update({ where: { id: staffId }, data });
+    return ok({
+      id: updated.id,
+      name: updated.name,
+      role: updated.role,
+      active: updated.active,
+      canEnterScores: updated.canEnterScores,
+      createdAt: updated.createdAt.toISOString(),
+      ...(plainCode && { code: plainCode }),
+    });
+  } catch (err) {
+    const failure = classifyDbError(err);
+    console.error("[staff:patch]", err);
+    return fail(failure.message, failure.status, undefined, failure.code);
+  }
 }
 
 export async function DELETE(req: NextRequest, { params }: RouteParams) {
   const { eventId, staffId } = await params;
-  const event = await db.event.findUnique({ where: { id: eventId }, select: { id: true, passcodeHash: true } });
-  if (!event) return fail("Event not found.", 404);
-  const denied = await requireOrganizer(req, event);
-  if (denied) return denied;
+  try {
+    const event = await db.event.findUnique({ where: { id: eventId }, select: { id: true, passcodeHash: true } });
+    if (!event) return fail("Event not found.", 404);
+    const denied = await requireOrganizer(req, event);
+    if (denied) return denied;
 
-  const member = await db.staffMember.findFirst({ where: { id: staffId, eventId }, select: { id: true } });
-  if (!member) return fail("Staff member not found.", 404, undefined, "STAFF_NOT_FOUND");
+    const member = await db.staffMember.findFirst({ where: { id: staffId, eventId }, select: { id: true } });
+    if (!member) return fail("Staff member not found.", 404, undefined, "STAFF_NOT_FOUND");
 
-  await db.staffMember.delete({ where: { id: staffId } });
-  return ok({ deleted: true });
+    await db.staffMember.delete({ where: { id: staffId } });
+    return ok({ deleted: true });
+  } catch (err) {
+    const failure = classifyDbError(err);
+    console.error("[staff:delete]", err);
+    return fail(failure.message, failure.status, undefined, failure.code);
+  }
 }

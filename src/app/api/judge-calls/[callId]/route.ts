@@ -13,6 +13,7 @@
 import { NextRequest } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/db";
+import { classifyDbError } from "@/lib/db-errors";
 import { clientKey, fail, ok, PayloadTooLargeError, rateLimit, readJson } from "@/lib/tournament/api";
 import { requireOrganizer, requireOrganizerOrStaff } from "@/lib/tournament/auth";
 import { invalidateEventCache } from "@/lib/micro-cache";
@@ -29,6 +30,16 @@ const patchSchema = z.discriminatedUnion("action", [
 
 export async function PATCH(req: NextRequest, { params }: RouteParams) {
   const { callId } = await params;
+  try {
+    return await judgeActionBody(req, callId);
+  } catch (err) {
+    const failure = classifyDbError(err);
+    console.error("[judge-call:action]", err);
+    return fail(failure.message, failure.status, undefined, failure.code);
+  }
+}
+
+async function judgeActionBody(req: NextRequest, callId: string) {
   // R92: every sibling mutation route throttles per-IP; queue actions were
   // the gap — on an unlocked event these are anonymous DB writes.
   if (!rateLimit(clientKey(req, "judge:action"), 90)) {
@@ -121,20 +132,31 @@ export async function DELETE(req: NextRequest, { params }: RouteParams) {
   if (!rateLimit(clientKey(req, "judge:action"), 90)) {
     return fail("Too many requests — slow down a little.", 429);
   }
-  const call = await db.judgeCall.findUnique({ where: { id: callId }, select: { eventId: true } });
-  if (!call) return fail("Judge call not found — it may have been dismissed already.", 404);
-
-  const event = await db.event.findUnique({ where: { id: call.eventId }, select: { id: true, eventCode: true, passcodeHash: true } });
-  if (!event) return fail("Event not found.", 404);
-  const denied = await requireOrganizer(req, event);
-  if (denied) return denied;
-
   try {
-    await db.judgeCall.delete({ where: { id: callId } });
-    invalidateEventCache(event.eventCode);
-    return ok({ deleted: true });
-  } catch {
-    return fail("Judge call not found — it may have been dismissed already.", 404);
+    const call = await db.judgeCall.findUnique({ where: { id: callId }, select: { eventId: true } });
+    if (!call) return fail("Judge call not found — it may have been dismissed already.", 404);
+
+    const event = await db.event.findUnique({ where: { id: call.eventId }, select: { id: true, eventCode: true, passcodeHash: true } });
+    if (!event) return fail("Event not found.", 404);
+    const denied = await requireOrganizer(req, event);
+    if (denied) return denied;
+
+    try {
+      await db.judgeCall.delete({ where: { id: callId } });
+      invalidateEventCache(event.eventCode);
+      return ok({ deleted: true });
+    } catch (err) {
+      // Same honesty rule as the event DELETE: P2025 (raced a concurrent
+      // dismiss) keeps the 404; a DB-layer failure is classified, not lied about.
+      if ((err as { code?: string }).code === "P2025") {
+        return fail("Judge call not found — it may have been dismissed already.", 404);
+      }
+      throw err;
+    }
+  } catch (err) {
+    const failure = classifyDbError(err);
+    console.error("[judge-call:dismiss]", err);
+    return fail(failure.message, failure.status, undefined, failure.code);
   }
 }
 

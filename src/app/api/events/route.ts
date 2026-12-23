@@ -157,7 +157,11 @@ export async function POST(req: NextRequest) {
     await bumpOrganizerActivity(ownerHash);
     return ok(serializeEventSummary(event, ownerHash, sessionAccount?.id ?? null), 201);
   } catch (err) {
+    // Deploy hardening: DB-layer failures (paused Supabase, schema drift) get
+    // the honest classified 503 with a stable code — not a misleading
+    // "please retry" 500 that hides an operator action.
+    const failure = classifyDbError(err);
     console.error("[events:POST]", err);
-    return fail("Could not create the event. Please retry.", 500);
+    return fail(failure.message, failure.status, undefined, failure.code);
   }
 }

@@ -5,6 +5,7 @@ import { NextRequest } from "next/server";
 import { z } from "zod";
 import { Prisma, type Round } from "@prisma/client";
 import { db } from "@/lib/db";
+import { classifyDbError } from "@/lib/db-errors";
 import { fail, ok, fetchStandingsScores, PayloadTooLargeError, readJson } from "@/lib/tournament/api";
 import { requireOrganizer, resolveOwnerKeyHash } from "@/lib/tournament/auth";
 import { bumpOrganizerActivity, bumpUsage, pairBucketMetric, playerCountBucket } from "@/lib/usage";
@@ -55,7 +56,16 @@ const schema = z
 
 export async function POST(req: NextRequest, { params }: RouteParams) {
   const { eventId } = await params;
+  try {
+    return await pairBody(req, eventId);
+  } catch (err) {
+    const failure = classifyDbError(err);
+    console.error("[pairings:post]", err);
+    return fail(failure.message, failure.status, undefined, failure.code);
+  }
+}
 
+async function pairBody(req: NextRequest, eventId: string) {
   const event = await db.event.findUnique({ where: { id: eventId } });
   if (!event) return fail("Event not found.", 404);
 
@@ -594,7 +604,16 @@ function parsePlacements(json: string | null): Placement[] {
 export async function DELETE(req: NextRequest, { params }: RouteParams) {
   const { eventId } = await params;
   const roundNumber = Number(new URL(req.url).searchParams.get("round"));
+  try {
+    return await unpairBody(req, eventId, roundNumber);
+  } catch (err) {
+    const failure = classifyDbError(err);
+    console.error("[pairings:delete]", err);
+    return fail(failure.message, failure.status, undefined, failure.code);
+  }
+}
 
+async function unpairBody(req: NextRequest, eventId: string, roundNumber: number) {
   const event = await db.event.findUnique({ where: { id: eventId } });
   if (!event) return fail("Event not found.", 404);
 
@@ -683,7 +702,16 @@ const swapSchema = z
 
 export async function PATCH(req: NextRequest, { params }: RouteParams) {
   const { eventId } = await params;
+  try {
+    return await seatSwapBody(req, eventId);
+  } catch (err) {
+    const failure = classifyDbError(err);
+    console.error("[pairings:patch]", err);
+    return fail(failure.message, failure.status, undefined, failure.code);
+  }
+}
 
+async function seatSwapBody(req: NextRequest, eventId: string) {
   const event = await db.event.findUnique({ where: { id: eventId } });
   if (!event) return fail("Event not found.", 404);
   const rules = parseScoringRules(event.scoringRulesJson);

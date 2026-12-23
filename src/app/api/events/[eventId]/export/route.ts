@@ -7,6 +7,7 @@
 
 import { NextRequest } from "next/server";
 import { db } from "@/lib/db";
+import { classifyDbError } from "@/lib/db-errors";
 import { csvRow } from "@/lib/tournament/csv";
 import { clientKey, fail, fetchStandingsScores, rateBudgetExhausted, rateLimit } from "@/lib/tournament/api";
 import { requireOrganizer, resolveOwnerKeyHash, verifyPasscode } from "@/lib/tournament/auth";
@@ -35,6 +36,16 @@ function interp(template: string, params: Record<string, string | number>): stri
 
 export async function GET(req: NextRequest, { params }: RouteParams) {
   const { eventId } = await params;
+  try {
+    return await exportCsvBody(req, eventId);
+  } catch (err) {
+    const failure = classifyDbError(err);
+    console.error("[export:csv]", err);
+    return fail(failure.message, failure.status, undefined, failure.code);
+  }
+}
+
+async function exportCsvBody(req: NextRequest, eventId: string) {
 
   // Output language: ?lang=es|en (default en). The client's download helper
   // appends it from the app's stored language preference, so the CSV reads

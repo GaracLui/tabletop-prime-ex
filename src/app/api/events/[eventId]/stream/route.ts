@@ -32,6 +32,7 @@
 
 import { NextRequest } from "next/server";
 import { db } from "@/lib/db";
+import { classifyDbError } from "@/lib/db-errors";
 import { fail } from "@/lib/tournament/api";
 import { sseChangeFeed } from "@/lib/tournament/live-feed";
 
@@ -41,7 +42,15 @@ export const dynamic = "force-dynamic";
 
 export async function GET(_req: NextRequest, { params }: RouteParams) {
   const { eventId } = await params;
-  const exists = await db.event.findUnique({ where: { id: eventId }, select: { id: true } });
-  if (!exists) return fail("Event not found.", 404);
-  return sseChangeFeed(eventId);
+  try {
+    // Deploy hardening: pre-stream resolution only (the poll loop inside
+    // live-feed.ts owns its own error lifecycle once the stream is up).
+    const exists = await db.event.findUnique({ where: { id: eventId }, select: { id: true } });
+    if (!exists) return fail("Event not found.", 404);
+    return sseChangeFeed(eventId);
+  } catch (err) {
+    const failure = classifyDbError(err);
+    console.error("[sse:id]", err);
+    return fail(failure.message, failure.status, undefined, failure.code);
+  }
 }

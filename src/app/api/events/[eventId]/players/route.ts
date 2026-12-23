@@ -3,6 +3,7 @@
 import { NextRequest } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/db";
+import { classifyDbError } from "@/lib/db-errors";
 import { clientKey, fail, ok, PayloadTooLargeError, rateLimit, readJson } from "@/lib/tournament/api";
 import { requireOrganizer } from "@/lib/tournament/auth";
 import { serializePlayer } from "@/lib/tournament/serialize";
@@ -32,7 +33,16 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
   if (!rateLimit(clientKey(req, "players:add"), 60)) {
     return fail("Too many requests — try again in a minute.", 429);
   }
+  try {
+    return await addPlayersBody(req, eventId);
+  } catch (err) {
+    const failure = classifyDbError(err);
+    console.error("[players:add]", err);
+    return fail(failure.message, failure.status, undefined, failure.code);
+  }
+}
 
+async function addPlayersBody(req: NextRequest, eventId: string) {
   const event = await db.event.findUnique({ where: { id: eventId }, select: { id: true, status: true, passcodeHash: true, tier: true } });
   if (!event) return fail("Event not found.", 404);
   const denied = await requireOrganizer(req, event);

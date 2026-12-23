@@ -8,6 +8,7 @@
 import { NextRequest } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/db";
+import { classifyDbError } from "@/lib/db-errors";
 import { PayloadTooLargeError, fail, ok, rateLimit, clientKey, readJson } from "@/lib/tournament/api";
 import { invalidateEventCache } from "@/lib/micro-cache";
 import { bumpUsage } from "@/lib/usage";
@@ -28,6 +29,16 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
   const normalized = code.trim().toUpperCase();
   if (!/^[A-Z0-9]{4,10}$/.test(normalized)) return fail("No event with that code.", 404, undefined, "CODE_NOT_FOUND");
 
+  try {
+    return await openJudgeCallBody(req, normalized);
+  } catch (err) {
+    const failure = classifyDbError(err);
+    console.error("[judge-call:open]", err);
+    return fail(failure.message, failure.status, undefined, failure.code);
+  }
+}
+
+async function openJudgeCallBody(req: NextRequest, normalized: string) {
   const event = await db.event.findUnique({
     where: { eventCode: normalized },
     select: { id: true, status: true, currentRound: true },

@@ -6,10 +6,21 @@
 // honest state without special-casing configuration errors.
 
 import { NextRequest } from "next/server";
-import { ok } from "@/lib/tournament/api";
+import { classifyDbError } from "@/lib/db-errors";
+import { fail, ok } from "@/lib/tournament/api";
 import { accountsConfigured, resolveSessionAccount } from "@/lib/organizer-auth";
 
 export async function GET(req: NextRequest) {
-  const account = accountsConfigured() ? await resolveSessionAccount(req) : null;
-  return ok({ account });
+  try {
+    // { account: null } stays the answer for every AUTH state (anonymous,
+    // expired, unconfigured) — but a DB-layer failure is NOT an auth state:
+    // swallowing it here would sign every signed-in organizer out visually
+    // during an outage. Classified, like the rest of the account layer.
+    const account = accountsConfigured() ? await resolveSessionAccount(req) : null;
+    return ok({ account });
+  } catch (err) {
+    const failure = classifyDbError(err);
+    console.error("[auth:me]", err);
+    return fail(failure.message, failure.status, undefined, failure.code);
+  }
 }

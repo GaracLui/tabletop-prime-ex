@@ -21,6 +21,7 @@
 import { NextRequest } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/db";
+import { classifyDbError } from "@/lib/db-errors";
 import { clientKey, fail, ok, PayloadTooLargeError, rateLimit, readJson } from "@/lib/tournament/api";
 import { requireOrganizerOrScorer, resolveOwnerKeyHash, scorerOrganizerOnly } from "@/lib/tournament/auth";
 import { bumpOrganizerActivity, bumpUsage } from "@/lib/usage";
@@ -75,7 +76,16 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
   if (!rateLimit(clientKey(req, "scores:post"), 120)) {
     return fail("Too many requests — slow down a little.", 429);
   }
+  try {
+    return await scoreBody(req, eventId);
+  } catch (err) {
+    const failure = classifyDbError(err);
+    console.error("[scores:post]", err);
+    return fail(failure.message, failure.status, undefined, failure.code);
+  }
+}
 
+async function scoreBody(req: NextRequest, eventId: string) {
   const event = await db.event.findUnique({ where: { id: eventId } });
   if (!event) return fail("Event not found.", 404);
   // Authority: master passcode (full control) OR a staff identity with the

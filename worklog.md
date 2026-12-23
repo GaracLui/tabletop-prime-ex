@@ -2176,3 +2176,34 @@ Task: Deploy-hardening incident round — production (Vercel + Supabase) answere
 - `/api/auth/me` and the SSE stream routes were checked this round (`me` has no DB touch) but a full unguarded-DB-touch census has not been re-run since the PROD commit.
 - The 2026-12-21 block must be run on the production Supabase (SQL Editor) — the code fix alone does not heal the live database; DEPLOY.md's runbook names the steps.
 - Supabase free-tier pause remains the other 500 source (health will show `db:false`); the keep-alive monitor only pings every 3 days, so a mid-event pause is still possible — consider a shorter cadence if a season lands on it.
+
+---
+
+Task ID: 74
+Agent: Z.ai Code (main session — user: "The website is correctly running. Let's continue to the next steps.")
+Task: classifyDbError sweep — extend the deploy-hardening classifier across the ENTIRE DB-backed API surface (the Task 73 recommendation). The incident fix covered 4 routes; this round closes the other ~30, so the next schema drift or DB pause can never produce an empty-body 500 or a lying 404 anywhere.
+
+### Audit (fresh, on the deploy-hardening base b7877cb)
+- Census method: awk pass over every `src/app/api/**/route.ts` handler flagging db-touches (`db.*`, `resolveSessionAccount`, `generateEventCode`, `bumpOrganizerActivity`) vs catch/classifier presence.
+- Result: ~35 handlers still exposed across 25 files — 12 fully unguarded (Vercel's empty-body 500), ~18 with only readJson/PayloadTooLarge catches (DB failures escaped as generic or empty 500s), and 2 swallow-all catches that LIED (`events/[eventId]` DELETE and `judge-calls/[callId]` DELETE answered 404 "not found" for P2022-class failures — worse than a 500 because the UI reports the event/call as gone).
+- Exemptions verified, not assumed: `usage` POST/GET are R87 fail-open by contract (`bumpUsage` internally try/catches; the summary loader has its own `.catch` + provisioning note) — no change, by design. `health` probes everything in dedicated try/catches and reports booleans. `feedback` touches no database (Resend only).
+
+### Completed modifications
+- Every exposed handler now ends in `classifyDbError` → `{ok:false, code: DB_UNAVAILABLE|DB_SCHEMA_STALE|DB_ERROR}` with the raw error in `console.error` under a per-route tag (`[event:get]`, `[standings:read]`, `[share:read]`, `[sse:id]`, …).
+- Two patterns, chosen by handler size: short handlers wrap inline (matches the incident-fix precedent); long handlers (pairings ×3, export ×2, scores, players, standings, [callId] PATCH) extract a `<verb>Body(req, …)` helper so the sweep adds ZERO reindent churn — original bodies byte-identical, only the head re-anchors.
+- SSE stream routes: only the pre-stream code→id resolution is wrapped (the in-stream poll loop owns its error lifecycle inside live-feed.ts).
+- Venue share payload: wrapped around the `cached()` compute — a rejected compute is never cached, so the next 3 s heartbeat retries; venue TVs now see classified JSON instead of a dead screen.
+- Swallow-catch upgrades: `P2025` (raced a concurrent delete) keeps the honest 404; every other failure classifies.
+- events POST generic catch upgraded to the classifier (the incident's `[events:POST]` tag now answers `DB_SCHEMA_STALE` instead of "Could not create the event. Please retry." 500).
+- `auth/me`: `{account:null}` remains the answer for every AUTH state (anonymous/expired/unconfigured) — a DB failure is NOT an auth state and now surfaces classified instead of visually signing everyone out during an outage.
+
+### Verification (all passed)
+- Census re-run: 0 unguarded DB handlers (health's flag is the probe-by-design false positive).
+- Triple gate: `npx tsc --noEmit` 0 errors, `npx eslint .` 0/0, `bun run build` ok.
+- Standalone production drift smoke (empty SQLite db): `GET /api/events/<id>` → 503 `DB_SCHEMA_STALE` JSON (was empty-body 500); `GET /api/events/<id>/standings` → same; `GET /api/events/<id>/export` → same; `POST /api/events` → same (was the misleading retry-500); `GET /api/auth/me` without a session → `{account:null}` 200 (auth-state contract preserved).
+- Patch `git am`-verified on a clean clone at b7877cb.
+
+### Unresolved issues or risks, and priority recommendations for the next phase
+- The classifier's message strings are EN-only; the i18n surface for API errors is a separate decision (client currently renders server messages as-is).
+- Non-API DB surfaces (SSE poll loop inside live-feed.ts, R87 keep-alive) already manage their own error lifecycles — audited this round, no change needed.
+- Next-round candidates (priority order): ① first-run onboarding checklist (Task 72 ①); ② judge-call repositioning; ③ rebind count→updateMany micro-opt; ④ the R105 fork decision still needs the user's Supabase `Event` row count.

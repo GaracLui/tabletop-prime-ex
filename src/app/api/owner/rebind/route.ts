@@ -26,6 +26,7 @@
 
 import { NextRequest } from "next/server";
 import { db } from "@/lib/db";
+import { classifyDbError } from "@/lib/db-errors";
 import { PayloadTooLargeError, clientKey, fail, ok, rateLimit, readJson } from "@/lib/tournament/api";
 import { hashOwnerKey, resolveOwnerKeyHash } from "@/lib/tournament/auth";
 import { isValidOwnerKey } from "@/lib/owner-recovery";
@@ -65,6 +66,18 @@ export async function POST(req: NextRequest) {
       "PREVIOUS_KEY_INVALID"
     );
   }
+  // Validation + hashing stay outside the DB guard; the count/updateMany and
+  // their fail-open telemetry are what can hit the database.
+  try {
+    return await rebindBody(ownerHash, previousKey);
+  } catch (err) {
+    const failure = classifyDbError(err);
+    console.error("[owner:rebind]", err);
+    return fail(failure.message, failure.status, undefined, failure.code);
+  }
+}
+
+async function rebindBody(ownerHash: string, previousKey: string) {
   const previousHash = hashOwnerKey(previousKey);
 
   // Same key presented twice: honest no-op, not an error and not a move.

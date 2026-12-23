@@ -14,6 +14,7 @@
 import { NextRequest } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/db";
+import { classifyDbError } from "@/lib/db-errors";
 import { clientKey, fail, ok, rateLimit, readJson } from "@/lib/tournament/api";
 import { serializeEventSummary } from "@/lib/tournament/serialize";
 import { tierGrantTokenServer } from "@/lib/tier-config";
@@ -49,16 +50,22 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
     return fail("Validation failed.", 422, parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`));
   }
 
-  const event = await db.event.findUnique({ where: { id: eventId }, include: { players: { select: { checkedIn: true, dropped: true } } } });
-  if (!event) return fail("Event not found.", 404);
+  try {
+    const event = await db.event.findUnique({ where: { id: eventId }, include: { players: { select: { checkedIn: true, dropped: true } } } });
+    if (!event) return fail("Event not found.", 404);
 
-  // Coercing through asEventTier keeps the column value canonical even if a
-  // future body grows more options (fail-closed to "free" for junk).
-  const tier = asEventTier(parsed.data.tier);
-  const updated = await db.event.update({
-    where: { id: eventId },
-    data: { tier },
-    include: { players: { select: { checkedIn: true, dropped: true } } },
-  });
-  return ok(serializeEventSummary(updated));
+    // Coercing through asEventTier keeps the column value canonical even if a
+    // future body grows more options (fail-closed to "free" for junk).
+    const tier = asEventTier(parsed.data.tier);
+    const updated = await db.event.update({
+      where: { id: eventId },
+      data: { tier },
+      include: { players: { select: { checkedIn: true, dropped: true } } },
+    });
+    return ok(serializeEventSummary(updated));
+  } catch (err) {
+    const failure = classifyDbError(err);
+    console.error("[tier:grant]", err);
+    return fail(failure.message, failure.status, undefined, failure.code);
+  }
 }

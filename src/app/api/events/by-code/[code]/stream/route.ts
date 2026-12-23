@@ -17,6 +17,7 @@
 
 import { NextRequest } from "next/server";
 import { db } from "@/lib/db";
+import { classifyDbError } from "@/lib/db-errors";
 import { fail } from "@/lib/tournament/api";
 import { sseChangeFeed } from "@/lib/tournament/live-feed";
 
@@ -30,10 +31,18 @@ export async function GET(_req: NextRequest, { params }: RouteParams) {
   if (!/^[A-Z0-9]{4,10}$/.test(normalized)) {
     return fail("That event code doesn't look right.", 404);
   }
-  const event = await db.event.findUnique({
-    where: { eventCode: normalized },
-    select: { id: true },
-  });
-  if (!event) return fail("Event not found.", 404);
-  return sseChangeFeed(event.id);
+  try {
+    // Deploy hardening: the pre-stream resolution is the only DB touch here —
+    // the in-stream poll loop manages its own retries inside live-feed.ts.
+    const event = await db.event.findUnique({
+      where: { eventCode: normalized },
+      select: { id: true },
+    });
+    if (!event) return fail("Event not found.", 404);
+    return sseChangeFeed(event.id);
+  } catch (err) {
+    const failure = classifyDbError(err);
+    console.error("[sse:code]", err);
+    return fail(failure.message, failure.status, undefined, failure.code);
+  }
 }

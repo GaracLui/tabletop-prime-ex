@@ -22,6 +22,7 @@
 
 import { NextRequest } from "next/server";
 import { db } from "@/lib/db";
+import { classifyDbError } from "@/lib/db-errors";
 import { fail, preparedOk, etagOf, rateLimit, clientKey, fetchStandingsScores } from "@/lib/tournament/api";
 import { applyByeAwards, buildByeAverages, computeStandings, rescorePlacements } from "@/lib/tournament/scoring";
 import { computeMovementFromInputs, serializeMovement, type MovementPayload } from "@/lib/tournament/movement";
@@ -51,23 +52,33 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
   // per window and hashed into a strong ETag. Unchanged venue polls become
   // body-less 304s (see preparedOk); a content change (score confirmed,
   // publish flip — both invalidate) naturally produces a different etag.
-  const { value: prepared, hit } = await cached<{ body: string; etag: string } | null>(
-    `share:v3:${normalized}`,
-    SHARE_CACHE_TTL_MS,
-    async () => {
-      const payload = await buildSharePayload(normalized);
-      if (!payload) return null;
-      const body = JSON.stringify({ ok: true as const, data: payload });
-      return { body, etag: etagOf(body) };
-    }
-  );
-  if (!prepared) return fail("No event with that code. Double-check the 6 characters.", 404);
+  // Deploy hardening: the compute (and its DB reads) run inside the micro-cache
+  // callback — an unclassified failure here escaped as Vercel's empty-body 500
+  // on the venue TV. A rejected compute is never cached, so the next heartbeat
+  // retries; the classified JSON tells the screen (and the operator) what broke.
+  try {
+    const { value: prepared, hit } = await cached<{ body: string; etag: string } | null>(
+      `share:v3:${normalized}`,
+      SHARE_CACHE_TTL_MS,
+      async () => {
+        const payload = await buildSharePayload(normalized);
+        if (!payload) return null;
+        const body = JSON.stringify({ ok: true as const, data: payload });
+        return { body, etag: etagOf(body) };
+      }
+    );
+    if (!prepared) return fail("No event with that code. Double-check the 6 characters.", 404);
 
-  return preparedOk(prepared.body, prepared.etag, {
-    cacheControl: SHARE_CACHE_CONTROL,
-    hit,
-    ifNoneMatch: req.headers.get("if-none-match"),
-  });
+    return preparedOk(prepared.body, prepared.etag, {
+      cacheControl: SHARE_CACHE_CONTROL,
+      hit,
+      ifNoneMatch: req.headers.get("if-none-match"),
+    });
+  } catch (err) {
+    const failure = classifyDbError(err);
+    console.error("[share:read]", err);
+    return fail(failure.message, failure.status, undefined, failure.code);
+  }
 }
 
 /** All of the venue payload for one event, or null for an unknown code.

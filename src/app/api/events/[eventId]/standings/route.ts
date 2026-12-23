@@ -2,6 +2,7 @@
 
 import { NextRequest } from "next/server";
 import { db } from "@/lib/db";
+import { classifyDbError } from "@/lib/db-errors";
 import { conditionalOk, fail, fetchStandingsScores } from "@/lib/tournament/api";
 import { computeStandings } from "@/lib/tournament/scoring";
 import { effectiveByeMode, parseScoringRules, type Placement } from "@/lib/tournament/types";
@@ -10,7 +11,16 @@ type RouteParams = { params: Promise<{ eventId: string }> };
 
 export async function GET(req: NextRequest, { params }: RouteParams) {
   const { eventId } = await params;
+  try {
+    return await standingsBody(req, eventId);
+  } catch (err) {
+    const failure = classifyDbError(err);
+    console.error("[standings:read]", err);
+    return fail(failure.message, failure.status, undefined, failure.code);
+  }
+}
 
+async function standingsBody(req: NextRequest, eventId: string) {
   const event = await db.event.findUnique({ where: { id: eventId } });
   if (!event) return fail("Event not found.", 404);
 
